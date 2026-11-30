@@ -27,6 +27,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(baseLibs.kotlinx.coroutines.test)
+            implementation(baseLibs.jetbrains.compose.runtime)
         }
         jvmTest.dependencies {
             implementation(baseLibs.jetbrains.compose.runtime)

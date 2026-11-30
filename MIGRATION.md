@@ -2,6 +2,8 @@
 
 #### Unreleased
 
+- **Breaking Change**: minSdk raised from 21 to 24 for all Android artifacts, as required by
+  Compose Multiplatform 1.13
 - **New Feature**: GFM `==highlight==` spans render with theme-aware foreground and background
   colors, including nested inline formatting. Configure `highlightText` and `highlightBackground`
   through `markdownColor(...)` (M2 + M3), or override `highlightSpanStyle` in `annotatorSettings(...)`.
