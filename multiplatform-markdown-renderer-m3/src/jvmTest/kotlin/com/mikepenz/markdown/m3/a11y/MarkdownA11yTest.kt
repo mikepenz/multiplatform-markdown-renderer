@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -138,6 +139,7 @@ class MarkdownA11yTest {
     @Test
     fun nested_list_items_stay_their_own_stops() = runComposeUiTest {
         setContent { Wrap { Markdown("- Parent\n    - Child") } }
+        awaitText("Child")
         val root = onRoot().fetchSemanticsNode()
 
         val parent = findNodeWhoseTextContains(root, "Parent") ?: error("Could not locate the parent item")
@@ -159,6 +161,7 @@ class MarkdownA11yTest {
     @Test
     fun task_list_item_is_one_stop_with_checkbox_state() = runComposeUiTest {
         setContent { Wrap { Markdown("- [ ] Pack water\n- [x] Charge phone") } }
+        awaitText("Charge phone")
         val root = onRoot().fetchSemanticsNode()
 
         val open = findNodeWhoseTextContains(root, "Pack water") ?: error("Could not locate the open task")
@@ -177,6 +180,7 @@ class MarkdownA11yTest {
     @Test
     fun task_list_item_with_a_link_keeps_state_and_link() = runComposeUiTest {
         setContent { Wrap { Markdown("- [ ] Read [the docs](https://example.com/docs)") } }
+        awaitText("the docs")
         val root = onRoot().fetchSemanticsNode()
 
         val item = findNodeWhoseTextContains(root, "the docs") ?: error("Could not locate the task")
@@ -190,6 +194,7 @@ class MarkdownA11yTest {
         setContent {
             Wrap { Markdown("- Rules\n\n  > Read [the policy](https://example.com/policy) first") }
         }
+        awaitText("the policy")
         val root = onRoot().fetchSemanticsNode()
 
         val quote = findNodeWhoseTextContains(root, "the policy") ?: error("Could not locate the blockquote")
@@ -214,6 +219,7 @@ class MarkdownA11yTest {
                 )
             }
         }
+        awaitText("Trail")
         val root = onRoot(useUnmergedTree = true).fetchSemanticsNode()
 
         val urls = mutableSetOf<String>()
@@ -257,6 +263,13 @@ class MarkdownA11yTest {
 private fun Wrap(content: @androidx.compose.runtime.Composable () -> Unit) {
     MaterialTheme { Surface { Column { content() } } }
 }
+
+/** `Markdown` parses off the test thread; wait until the content is composed before reading the tree. */
+@OptIn(ExperimentalTestApi::class)
+private fun androidx.compose.ui.test.ComposeUiTest.awaitText(text: String) =
+    waitUntil(timeoutMillis = 5_000) {
+        onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
 
 private fun <T> collect(root: SemanticsNode, key: SemanticsPropertyKey<T>): List<T> {
     val out = mutableListOf<T>()
