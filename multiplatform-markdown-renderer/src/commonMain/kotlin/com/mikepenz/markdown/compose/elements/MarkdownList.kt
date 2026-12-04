@@ -11,9 +11,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
-import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import com.mikepenz.markdown.compose.LocalBulletListHandler
@@ -55,12 +56,18 @@ fun MarkdownListItems(
     val markdownComponents = LocalMarkdownComponents.current
     val markdownTypography = LocalMarkdownTypography.current
 
+    // A list inside a list item sits in that item's merged stop, which would take this list's collection info as its
+    // own (the parent's value wins only when it has one). Only the outermost list reports it.
+    val insideMergedStop = LocalMarkdownMergingAncestor.current
     val itemCount = node.children.count { it.type == MarkdownElementTypes.LIST_ITEM }
 
     Column(
         modifier = Modifier
             // #668: a list says how many items it holds, so a screen reader announces it on the way in.
-            .semantics { collectionInfo = CollectionInfo(rowCount = itemCount, columnCount = 1) }
+            .then(
+                if (insideMergedStop) Modifier
+                else Modifier.semantics { collectionInfo = CollectionInfo(rowCount = itemCount, columnCount = 1) }
+            )
             .padding(
                 start = padding.listIndent * depth,
                 top = padding.list,
@@ -128,13 +135,14 @@ private fun MarkdownListItem(
             // #668: the marker and the item's content are one screen-reader stop, so the marker is read with its item
             // ("•" or "1.") rather than alone. A nested list's items merge themselves and stay stops of their own.
             .semantics(mergeDescendants = true) {
-                isTraversalGroup = true
+                // Merging keeps the parent's role only, so a task item states it here or loses "checkbox".
+                if (checkboxNode != null) role = Role.Checkbox
                 collectionItemInfo = CollectionItemInfo(rowIndex = index, rowSpan = 1, columnIndex = 0, columnSpan = 1)
             }
             .fillMaxWidth()
             .padding(top = padding.listItemTop, bottom = padding.listItemBottom)
     ) {
-        // Text with links leaves the merging to the item, so it joins the item's stop (#569, #668).
+        // Text inside the item leaves the merging to the item, so it joins the item's stop (#569, #668).
         CompositionLocalProvider(LocalMarkdownMergingAncestor provides true) {
             // Render marker symbol (checkbox or bullet)
             Box(modifier = markerModifier()) {
