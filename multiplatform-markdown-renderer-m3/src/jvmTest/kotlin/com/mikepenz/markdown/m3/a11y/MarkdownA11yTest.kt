@@ -168,7 +168,8 @@ class MarkdownA11yTest {
         assertEquals("Checked", done.config.getOrElseNullable(SemanticsProperties.StateDescription) { null })
         assertTrue(
             open.config.getOrElseNullable(SemanticsProperties.Role) { null } == Role.Checkbox,
-            "The task keeps the checkbox role so TalkBack announces it as a checkbox"
+            "The task keeps the checkbox role so TalkBack announces it as a checkbox, was " +
+                open.config.getOrElseNullable(SemanticsProperties.Role) { null }
         )
     }
 
