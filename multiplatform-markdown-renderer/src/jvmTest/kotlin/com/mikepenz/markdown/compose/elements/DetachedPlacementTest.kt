@@ -31,7 +31,7 @@ import kotlin.test.Test
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalFoundationApi::class)
 class DetachedPlacementTest {
-    private val colors = DefaultMarkdownColors(Color.Black, Color.LightGray, Color.LightGray, Color.Gray, Color.White)
+    private val colors = DefaultMarkdownColors(Color.Black, Color.LightGray, Color.LightGray, Color.Gray, Color.White, highlightText = Color.Black, highlightBackground = Color.Yellow)
     private val style = TextStyle.Default
     private val typography = DefaultMarkdownTypography(
         style, style, style, style, style, style, style, style, style, style, style, style, style, style,

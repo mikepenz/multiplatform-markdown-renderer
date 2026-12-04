@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -109,7 +110,7 @@ class AsMarkdownStateTest {
     }
 
     @Test
-    fun asMarkdownState_incrementalContentBuildup() = runBlocking {
+    fun asMarkdownState_incrementalContentBuildup() = runTest { withContext(Dispatchers.Default) {
         // Given a flow that gradually builds up markdown content
         val contentFlow = MutableStateFlow("# Title")
         val states = mutableListOf<State>()
@@ -163,5 +164,5 @@ class AsMarkdownStateTest {
         // Verify the pattern: we should have multiple Loading states (one per update with retainState=false)
         val loadingStates = states.filterIsInstance<State.Loading>()
         assertTrue(loadingStates.size >= 3, "Should have at least 3 Loading states (one per emission), got ${loadingStates.size}: $states")
-    }
+    } }
 }
