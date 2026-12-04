@@ -118,7 +118,7 @@ jobs:
 
       - name: Api Check
         if: github.event_name  == 'pull_request'
-        run: ./gradlew apiCheck
+        run: ./gradlew checkKotlinAbi
 
       - name: Run Lint
         if: github.event_name == 'pull_request'
