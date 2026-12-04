@@ -3,6 +3,7 @@ package com.mikepenz.markdown.m3.a11y
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -144,6 +145,82 @@ class MarkdownA11yTest {
         assertTrue(parent.id != child.id, "The nested item must be its own stop")
         assertTrue(!parent.readText().contains("Child"), "The parent item must not read its nested list")
         assertTrue(child.readText().contains("•"), "The nested item must be read with its own marker")
+        // The nested list's CollectionInfo must not leak into the parent's merged stop: the parent is an item of the
+        // outer list (1 row), not a list of its own.
+        val parentCollection = parent.config.getOrElseNullable(SemanticsProperties.CollectionInfo) { null }
+        assertEquals(null, parentCollection, "The parent item must not report the nested list's CollectionInfo")
+        assertTrue(
+            parent.config.contains(SemanticsProperties.CollectionItemInfo),
+            "The parent item must still report its own position in the outer list"
+        )
+    }
+
+    /** A task-list item is one stop that reads its checkbox state with its text. */
+    @Test
+    fun task_list_item_is_one_stop_with_checkbox_state() = runComposeUiTest {
+        setContent { Wrap { Markdown("- [ ] Pack water\n- [x] Charge phone") } }
+        val root = onRoot().fetchSemanticsNode()
+
+        val open = findNodeWhoseTextContains(root, "Pack water") ?: error("Could not locate the open task")
+        val done = findNodeWhoseTextContains(root, "Charge phone") ?: error("Could not locate the done task")
+        assertTrue(open.id != done.id, "Each task must be its own stop")
+        assertEquals("Unchecked", open.config.getOrElseNullable(SemanticsProperties.StateDescription) { null })
+        assertEquals("Checked", done.config.getOrElseNullable(SemanticsProperties.StateDescription) { null })
+        assertTrue(
+            open.config.getOrElseNullable(SemanticsProperties.Role) { null } == Role.Checkbox,
+            "The task keeps the checkbox role so TalkBack announces it as a checkbox"
+        )
+    }
+
+    /** A task-list item with a link keeps its checkbox state and its link in a single stop. */
+    @Test
+    fun task_list_item_with_a_link_keeps_state_and_link() = runComposeUiTest {
+        setContent { Wrap { Markdown("- [ ] Read [the docs](https://example.com/docs)") } }
+        val root = onRoot().fetchSemanticsNode()
+
+        val item = findNodeWhoseTextContains(root, "the docs") ?: error("Could not locate the task")
+        assertEquals("Unchecked", item.config.getOrElseNullable(SemanticsProperties.StateDescription) { null })
+        assertEquals(listOf("https://example.com/docs"), item.linkUrls())
+    }
+
+    /** A link in a blockquote inside a list item must stay reachable, and the item must still be a single stop. */
+    @Test
+    fun blockquote_with_a_link_inside_a_list_item_keeps_its_link() = runComposeUiTest {
+        setContent {
+            Wrap { Markdown("- Rules\n\n  > Read [the policy](https://example.com/policy) first") }
+        }
+        val root = onRoot().fetchSemanticsNode()
+
+        val quote = findNodeWhoseTextContains(root, "the policy") ?: error("Could not locate the blockquote")
+        assertEquals(listOf("https://example.com/policy"), quote.linkUrls(), "The link must survive — #487")
+        assertTrue(quote.readText().contains("•"), "The blockquote is read in the item's stop, with its marker")
+    }
+
+    /** A table with links inside a list item must keep each link addressable. */
+    @Test
+    fun table_with_links_inside_a_list_item_keeps_its_links() = runComposeUiTest {
+        setContent {
+            Wrap {
+                Markdown(
+                    """
+                    - Contacts
+
+                      | Name | Site |
+                      |------|------|
+                      | Park | [Park](https://example.com/park) |
+                      | Trail | [Trail](https://example.com/trail) |
+                    """.trimIndent()
+                )
+            }
+        }
+        val root = onRoot(useUnmergedTree = true).fetchSemanticsNode()
+
+        val urls = mutableSetOf<String>()
+        walk(root) { n -> urls += n.linkUrls() }
+        assertEquals(
+            setOf("https://example.com/park", "https://example.com/trail"), urls,
+            "Every link in the table must stay addressable — #487"
+        )
     }
 
     /** Issue #668: a list says how many items it has, so TalkBack announces it on the way in. */
@@ -217,6 +294,10 @@ private fun anyAncestorHasTraversalGroup(root: SemanticsNode, target: SemanticsN
         ancestor.config.getOrElseNullable(SemanticsProperties.IsTraversalGroup) { false } == true
     }
 }
+
+private fun SemanticsNode.linkUrls(): List<String> =
+    config.getOrElseNullable(SemanticsProperties.Text) { null }.orEmpty()
+        .flatMap { text -> text.getLinkAnnotations(0, text.length).mapNotNull { (it.item as? LinkAnnotation.Url)?.url } }
 
 /** Everything a screen reader reads on [this] stop: its text, in order. */
 private fun SemanticsNode.readText(): String =
