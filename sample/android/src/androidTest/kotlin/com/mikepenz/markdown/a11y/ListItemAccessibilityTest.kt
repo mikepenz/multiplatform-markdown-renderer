@@ -5,12 +5,17 @@ import android.text.style.ClickableSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
+import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -39,8 +44,16 @@ class ListItemAccessibilityTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun show(markdown: String) {
+        // Accessibility Test Framework checks (labels, touch targets, contrast, ...) run before each UI action.
+        rule.enableAccessibilityChecks()
         rule.setContent { MaterialTheme { Surface { Column { Markdown(markdown) } } } }
         rule.waitForIdle()
+    }
+
+    /** Runs the Accessibility Test Framework checks over everything shown. They otherwise only run before actions. */
+    private fun runAccessibilityChecks(awaitText: String) {
+        awaitText(awaitText)
+        rule.onRoot().tryPerformAccessibilityChecks()
     }
 
     /**
@@ -239,5 +252,43 @@ class ListItemAccessibilityTest {
         awaitText("Trail")
         val links = allStops().flatMap { it.links }.toSet()
         assertEquals(setOf("Park", "Trail"), links)
+    }
+
+    /**
+     * Accessibility Test Framework over a document with every list shape. It checks each element on its own (labels,
+     * touch targets, contrast, duplicate clickable bounds), so it cannot see a split stop; it is a safety net.
+     */
+    @Test
+    fun accessibility_checks_pass_for_every_list_shape() {
+        show(
+            """
+            - One
+            - See [the trail map](https://example.com/map) first
+            - [ ] Pack water
+            - [x] Charge phone
+
+            3. Third
+            4. Fourth
+
+            - Parent
+                - Child
+            """.trimIndent()
+        )
+        runAccessibilityChecks(awaitText = "Child")
+    }
+
+    /** Proves the checks are live: a clickable box with nothing to read must fail them, or a pass above means nothing. */
+    @Test
+    fun accessibility_checks_are_live() {
+        rule.enableAccessibilityChecks()
+        rule.setContent {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier
+                    .size(48.dp)
+                    .clickable { }
+            )
+        }
+        val failed = runCatching { rule.onRoot().tryPerformAccessibilityChecks() }.isFailure
+        assertTrue("A clickable element with no label must fail the accessibility checks", failed)
     }
 }

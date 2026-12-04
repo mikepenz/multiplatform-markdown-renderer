@@ -1,5 +1,6 @@
 [versions]
 androidx-activityCompose = "1.13.0"
+androidx-compose-ui-test = "1.13.1"
 androidx-test-runner = "1.7.0"
 androidx-test-extJunit = "1.2.1"
 coil = "3.6.3"
@@ -10,6 +11,7 @@ highlights = "1.2.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
+androidx-compose-ui-test-junit4-accessibility = { module = "androidx.compose.ui:ui-test-junit4-accessibility", version.ref = "androidx-compose-ui-test" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-extJunit" }
 coil-core = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
