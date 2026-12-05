@@ -2,15 +2,27 @@
 
 #### Unreleased
 
+#### Version 0.47.0
+
+- **Dependency Upgrade**: Kotlin 2.4.10 → 2.5.0, Compose Multiplatform 1.12.0 → 1.13, and
+  `com.mikepenz:version-catalog` 0.20.0 → 0.25.1 (with transitive tooling bumps)
+- **Breaking Change**: KLIB based targets (JS, Wasm, iOS, macOS) are always written with the ABI
+  version of the compiler used (Kotlin 2.5.0). Kotlin Multiplatform consumers with those targets
+  need Kotlin 2.5.0 or newer. JVM / Android artifacts and Kotlin metadata still target Kotlin 2.2
+  and stay consumable by older versions.
+- **Build**: Binary compatibility validation moved to Kotlin's built-in ABI validation. Use
+  `./gradlew checkKotlinAbi` / `./gradlew updateKotlinAbi` instead of `apiCheck` / `apiDump`.
 - **Breaking Change**: minSdk raised from 21 to 24 for all Android artifacts, as required by
   Compose Multiplatform 1.13
 - **New Feature**: GFM `==highlight==` spans render with theme-aware foreground and background
   colors, including nested inline formatting. Configure `highlightText` and `highlightBackground`
-  through `markdownColor(...)` (M2 + M3), or override `highlightSpanStyle` in `annotatorSettings(...)`.
+  through `markdownColor(...)` (M2 + M3), or override `highlightSpanStyle` in
+  `annotatorSettings(...)`.
 - **Bug Fix**: Preserve literal equals signs parsed as `GFMTokenTypes.EQUALS` by JetBrains Markdown
   0.7.15 and later.
 - **Breaking Change**: Custom `MarkdownColors` implementations must provide `highlightText` and
-  `highlightBackground`. Custom `AnnotatorSettings` implementations must provide `highlightSpanStyle`.
+  `highlightBackground`. Custom `AnnotatorSettings` implementations must provide
+  `highlightSpanStyle`.
   Direct callers of `DefaultMarkdownColors` and `DefaultAnnotatorSettings` must supply these values.
 - **Signature Changes**: The M2/M3 `markdownColor(...)` and `annotatorSettings(...)` functions gain
   trailing highlight parameters. Recompile consumers against the updated API.
