@@ -12,6 +12,7 @@ android {
     defaultConfig {
         applicationId = "com.mikepenz.markdown"
         base.archivesName = "markdown-renderer-sample-v$versionName-c$versionCode"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 }
 
@@ -23,6 +24,13 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.ktor.client.okhttp)
     implementation(baseLibs.androidx.compose.ui.tooling)
+
+    // Instrumented accessibility tests: assert on the real AccessibilityNodeInfo TalkBack consumes.
+    androidTestImplementation(baseLibs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(baseLibs.androidx.compose.ui.test.manifest)
 }
 
 aboutLibraries {
