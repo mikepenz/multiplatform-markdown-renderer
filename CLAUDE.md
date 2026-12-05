@@ -22,7 +22,7 @@ repository.
 ./gradlew :sample:android:copyReadmeArt
 
 # API compatibility check
-./gradlew apiCheck
+./gradlew checkKotlinAbi
 
 # Lint
 ./gradlew lintDebug
@@ -89,8 +89,8 @@ component. All components are overridable by passing a custom `MarkdownComponent
 ## API Compatibility
 
 Binary compatibility validation is enabled (
-`com.mikepenz.binary-compatibility-validator.enabled=true`). Run `./gradlew apiCheck` before
-committing API-visible changes, and `./gradlew apiDump` to update `.api` files when intentional API
+`com.mikepenz.binary-compatibility-validator.enabled=true`). Run `./gradlew checkKotlinAbi` before
+committing API-visible changes, and `./gradlew updateKotlinAbi` to update `.api` files when intentional API
 changes are made.
 
 ## Commit Conventions

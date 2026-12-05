@@ -25,8 +25,11 @@ kotlin {
             compileOnly(baseLibs.jetbrains.compose.foundation)
         }
         commonTest.dependencies {
+            // compileOnly dependencies of commonMain are not on the test classpath of non-JVM targets
+            implementation(baseLibs.jetbrains.compose.runtime)
             implementation(kotlin("test"))
             implementation(baseLibs.kotlinx.coroutines.test)
+            implementation(baseLibs.jetbrains.compose.runtime)
         }
         jvmTest.dependencies {
             implementation(baseLibs.jetbrains.compose.runtime)

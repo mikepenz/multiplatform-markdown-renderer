@@ -11,7 +11,6 @@ plugins {
     alias(baseLibs.plugins.dokka)
     alias(baseLibs.plugins.aboutLibraries) apply false
     alias(baseLibs.plugins.mavenPublish) apply false
-    alias(baseLibs.plugins.binaryCompatiblityValidator) apply false
     alias(baseLibs.plugins.versionCatalogUpdate) apply false
     alias(baseLibs.plugins.tapmoc) apply false
     alias(baseLibs.plugins.paparazzi) apply false
@@ -25,7 +24,5 @@ allprojects {
         mavenLocal()
         mavenCentral()
         google()
-        maven { setUrl("https://maven.pkg.jetbrains.space/public/p/compose/dev") }
-        maven { setUrl("https://maven.pkg.jetbrains.space/kotlin/p/wasm/experimental") }
     }
 }
