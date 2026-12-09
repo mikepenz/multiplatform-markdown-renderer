@@ -19,7 +19,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(kotlin("test-junit"))
-            implementation(compose.desktop.currentOs)
+            implementation(baseLibs.jetbrains.compose.ui)
+            implementation(baseLibs.jetbrains.compose.foundation)
             implementation(baseLibs.jetbrains.compose.material3)
             implementation(baseLibs.jetbrains.compose.ui.test)
         }

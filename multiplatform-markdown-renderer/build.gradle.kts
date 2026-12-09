@@ -36,7 +36,6 @@ kotlin {
             implementation(baseLibs.jetbrains.compose.ui)
             implementation(baseLibs.jetbrains.compose.foundation)
             implementation(baseLibs.jetbrains.compose.ui.test)
-            implementation(compose.desktop.currentOs)
         }
     }
 }

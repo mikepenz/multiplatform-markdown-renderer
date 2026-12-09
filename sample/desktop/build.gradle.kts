@@ -14,7 +14,8 @@ kotlin {
             implementation(baseLibs.jetbrains.compose.components.resources)
         }
         jvmMain.dependencies {
-            implementation(compose.desktop.currentOs)
+            implementation(baseLibs.jetbrains.compose.ui)
+            implementation(baseLibs.jetbrains.compose.foundation)
             implementation(libs.ktor.client.java)
             implementation(baseLibs.kotlinx.coroutines.swing)
         }
