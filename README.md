@@ -305,14 +305,24 @@ Since version 0.33.0, the library supports rendering large markdown documents ef
 `LazyColumn` instead of `Column`. This is particularly useful for very long markdown content.
 
 ```kotlin
+val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 10)
+
 Markdown(
     markdownState = markdownState,
     success = { state, components, modifier ->
-        LazyMarkdownSuccess(state, components, modifier, contentPadding = PaddingValues(16.dp))
+        LazyMarkdownSuccess(
+            state,
+            components,
+            modifier,
+            contentPadding = PaddingValues(16.dp),
+            lazyListState = lazyListState,
+        )
     },
     modifier = Modifier.fillMaxSize()
 )
 ```
+
+The initial index counts rendered top-level Markdown nodes starting at zero. It may differ from the source line number.
 
 ### Parse Markdown in VM
 

@@ -2,7 +2,9 @@ package com.mikepenz.markdown.compose
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -30,11 +32,28 @@ fun LazyMarkdownSuccess(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
+    LazyMarkdownSuccess(state, components, modifier, contentPadding, lazyListState = rememberLazyListState())
+}
+
+/**
+ * Renders parsed markdown in a [LazyColumn] with caller-controlled scrolling.
+ *
+ * @param lazyListState The scroll state of the list. Item indices refer to top-level Markdown nodes.
+ */
+@Composable
+fun LazyMarkdownSuccess(
+    state: State.Success,
+    components: MarkdownComponents,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    lazyListState: LazyListState,
+) {
     // Extract nodes for rendering
     val nodes = remember(state.node) { state.node.children }
 
     LazyColumn(
         modifier = modifier,
+        state = lazyListState,
         contentPadding = contentPadding,
     ) {
         items(
@@ -61,11 +80,32 @@ fun LazyMarkdownSuccess(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
+    LazyMarkdownSuccess(
+        streamingMarkdownState, snapshot, components, modifier, contentPadding,
+        lazyListState = rememberLazyListState(),
+    )
+}
+
+/**
+ * Renders streaming markdown in a [LazyColumn] with caller-controlled scrolling.
+ *
+ * @param lazyListState The scroll state of the list. Item indices refer to top-level Markdown nodes.
+ */
+@Composable
+fun LazyMarkdownSuccess(
+    streamingMarkdownState: StreamingMarkdownState,
+    snapshot: StreamingMarkdownState.Snapshot,
+    components: MarkdownComponents,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    lazyListState: LazyListState,
+) {
     val content = streamingMarkdownState.content
     val nodes = remember(snapshot) { snapshot.stableAst + snapshot.unstableAstTail }
 
     LazyColumn(
         modifier = modifier,
+        state = lazyListState,
         contentPadding = contentPadding,
     ) {
         items(
