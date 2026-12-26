@@ -2,6 +2,10 @@
 
 #### Unreleased
 
+- **New Feature**: `LazyMarkdownSuccess` (parsed and streaming) accepts a `lazyListState` to set the
+  initial scroll position or scroll programmatically. Item indices count every top-level Markdown
+  node, including line breaks.
+
 #### Version 0.47.0
 
 - **Dependency Upgrade**: Kotlin 2.4.10 → 2.5.0, Compose Multiplatform 1.12.0 → 1.13, and

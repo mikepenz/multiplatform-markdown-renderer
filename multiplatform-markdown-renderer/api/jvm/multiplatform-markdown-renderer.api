@@ -64,8 +64,10 @@ public final class com/mikepenz/markdown/compose/ComposeLocalKt {
 }
 
 public final class com/mikepenz/markdown/compose/LazyMarkdownKt {
-	public static final fun LazyMarkdownSuccess (Lcom/mikepenz/markdown/model/State$Success;Lcom/mikepenz/markdown/compose/components/MarkdownComponents;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
-	public static final fun LazyMarkdownSuccess (Lcom/mikepenz/markdown/model/StreamingMarkdownState;Lcom/mikepenz/markdown/model/StreamingMarkdownState$Snapshot;Lcom/mikepenz/markdown/compose/components/MarkdownComponents;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LazyMarkdownSuccess (Lcom/mikepenz/markdown/model/State$Success;Lcom/mikepenz/markdown/compose/components/MarkdownComponents;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/lazy/LazyListState;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun LazyMarkdownSuccess (Lcom/mikepenz/markdown/model/State$Success;Lcom/mikepenz/markdown/compose/components/MarkdownComponents;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LazyMarkdownSuccess (Lcom/mikepenz/markdown/model/StreamingMarkdownState;Lcom/mikepenz/markdown/model/StreamingMarkdownState$Snapshot;Lcom/mikepenz/markdown/compose/components/MarkdownComponents;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/lazy/LazyListState;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun LazyMarkdownSuccess (Lcom/mikepenz/markdown/model/StreamingMarkdownState;Lcom/mikepenz/markdown/model/StreamingMarkdownState$Snapshot;Lcom/mikepenz/markdown/compose/components/MarkdownComponents;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/mikepenz/markdown/compose/MarkdownExtensionKt {
