@@ -30,10 +30,13 @@ import com.mikepenz.markdown.compose.elements.material.MarkdownBasicText
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.BoldHighlight
 import dev.snipme.highlights.model.ColorHighlight
+import dev.snipme.highlights.model.PhraseLocation
 import dev.snipme.highlights.model.SyntaxLanguage
+import dev.snipme.highlights.model.SyntaxTheme
 import dev.snipme.highlights.model.SyntaxThemes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import org.intellij.markdown.ast.ASTNode
 
 /** Default definition for the [MarkdownHighlightedCodeFence]. Uses default theme, attempts to apply language from markdown. */
@@ -141,19 +144,36 @@ private fun produceHighlightsState(
     highlightsBuilder: Highlights.Builder,
     immediate: Boolean,
 ): State<AnnotatedString> {
+    val syntaxLanguage = remember(language) { language?.let { SyntaxLanguage.getByName(it) } }
+    // Everything the highlighting depends on. The theme is part of it, so that switching it highlights again.
+    val key = HighlightKey(
+        code = code,
+        language = syntaxLanguage ?: highlightsBuilder.language,
+        theme = highlightsBuilder.theme,
+        emphasis = highlightsBuilder.emphasisLocations,
+    )
+
     if (immediate) {
-        val highlighted = remember(code) {
-            buildHighlightedAnnotatedString(code, language, highlightsBuilder)
+        val highlighted = remember(key) {
+            HighlightCache[key] ?: buildHighlightedAnnotatedString(key).also { HighlightCache[key] = it }
         }
         return rememberUpdatedState(highlighted)
     }
 
+    // A block which was highlighted before, e.g. scrolled back into a lazy list, starts out highlighted. That avoids
+    // running the highlighter again, and laying the text out twice.
+    val initialValue = remember { HighlightCache[key] ?: AnnotatedString(text = code) }
     return produceState(
-        initialValue = AnnotatedString(text = code),
-        key1 = code,
+        initialValue = initialValue,
+        key1 = key,
     ) {
+        val cached = HighlightCache[key]
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
         val job = launch(Dispatchers.Default) {
-            value = buildHighlightedAnnotatedString(code, language, highlightsBuilder)
+            value = buildHighlightedAnnotatedString(key).also { HighlightCache[key] = it }
         }
         awaitDispose {
             job.cancel()
@@ -161,23 +181,69 @@ private fun produceHighlightsState(
     }
 }
 
-private fun buildHighlightedAnnotatedString(
-    code: String,
-    language: String?,
-    highlightsBuilder: Highlights.Builder,
-): AnnotatedString {
-    val syntaxLanguage = language?.let { SyntaxLanguage.getByName(it) }
-    val codeHighlights = highlightsBuilder
-        .code(code)
-        .let { if (syntaxLanguage != null) it.language(syntaxLanguage) else it }
-        .build()
-        .getHighlights()
+private data class HighlightKey(
+    val code: String,
+    val language: SyntaxLanguage,
+    val theme: SyntaxTheme,
+    val emphasis: List<PhraseLocation>,
+)
+
+/**
+ * The most recently used highlighting results, bounded by the length of the code they were built from.
+ * Highlighting is far more expensive than anything else done for a code block, and its result only depends on the key.
+ */
+private object HighlightCache {
+    private const val MAX_CHARS = 64 * 1024
+
+    private val entries = LinkedHashMap<HighlightKey, AnnotatedString>()
+    private var chars = 0
+
+    // Read during composition and written from a background thread. Never waits: a contended access is a cache miss.
+    private val lock = Mutex()
+
+    operator fun get(key: HighlightKey): AnnotatedString? {
+        if (!lock.tryLock()) return null
+        try {
+            val value = entries.remove(key) ?: return null
+            entries[key] = value
+            return value
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    operator fun set(key: HighlightKey, value: AnnotatedString) {
+        if (key.code.length > MAX_CHARS || !lock.tryLock()) return
+        try {
+            if (entries.put(key, value) == null) chars += key.code.length
+            val eldest = entries.keys.iterator()
+            while (chars > MAX_CHARS) {
+                chars -= eldest.next().code.length
+                eldest.remove()
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+}
+
+private fun buildHighlightedAnnotatedString(key: HighlightKey): AnnotatedString {
+    // A builder of its own: the one passed in can be shared between code blocks, which highlight in parallel.
+    val codeHighlights = Highlights.Builder(
+        code = key.code,
+        language = key.language,
+        theme = key.theme,
+        emphasisLocations = key.emphasis,
+    ).build().getHighlights()
+    // Highlights use a handful of colors, so share the styles instead of allocating one per highlighted token.
+    val colorStyles = mutableMapOf<Int, SpanStyle>()
+    var boldStyle: SpanStyle? = null
     return buildAnnotatedString {
-        append(code)
+        append(key.code)
         codeHighlights.forEach {
             val style = when (it) {
-                is ColorHighlight -> SpanStyle(color = Color(it.rgb).copy(alpha = 1f))
-                is BoldHighlight -> SpanStyle(fontWeight = FontWeight.Bold)
+                is ColorHighlight -> colorStyles.getOrPut(it.rgb) { SpanStyle(color = Color(it.rgb).copy(alpha = 1f)) }
+                is BoldHighlight -> boldStyle ?: SpanStyle(fontWeight = FontWeight.Bold).also { style -> boldStyle = style }
             }
             addStyle(
                 style = style,
