@@ -20,9 +20,11 @@ import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import com.mikepenz.markdown.utils.innerList
 import com.mikepenz.markdown.utils.mapAutoLinkToType
 import com.mikepenz.markdown.utils.resolveImageLink
+import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.CompositeASTNode
 import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.MarkdownFlavourDescriptor
@@ -123,6 +125,20 @@ fun String.buildMarkdownAnnotatedString(
     pop()
 }
 
+/** A reference inside an inline link label. Links cannot nest, so it is rendered as written. */
+private val LITERAL_REFERENCE = IElementType("LITERAL_REFERENCE")
+
+/**
+ * Marks all references in a link label as literal. The information is part of the nodes, so it
+ * also reaches custom annotators which recurse through the public functions.
+ */
+private fun List<ASTNode>.toLiteralReferences(): List<ASTNode> = map { node ->
+    if (node !is CompositeASTNode) return@map node
+    val isReference = node.type == MarkdownElementTypes.SHORT_REFERENCE_LINK ||
+        node.type == MarkdownElementTypes.FULL_REFERENCE_LINK
+    CompositeASTNode(if (isReference) LITERAL_REFERENCE else node.type, node.children.toLiteralReferences())
+}
+
 /**
  * Appends a Markdown link to the `AnnotatedString.Builder`.
  *
@@ -148,7 +164,7 @@ fun AnnotatedString.Builder.appendMarkdownLink(
     if (annotation != null) {
         if (text != null) annotatorSettings.referenceLinkHandler?.store(text, annotation)
         withLink(LinkAnnotation.Url(annotation, annotatorSettings.linkTextSpanStyle, annotatorSettings.linkInteractionListener)) {
-            buildMarkdownAnnotatedString(content, linkText.mapAutoLinkToType(), annotatorSettings)
+            buildMarkdownAnnotatedString(content, linkText.toLiteralReferences().mapAutoLinkToType(), annotatorSettings)
         }
     } else {
         buildMarkdownAnnotatedString(content, linkText, annotatorSettings)
@@ -317,6 +333,13 @@ fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
                     MarkdownElementTypes.INLINE_LINK -> appendMarkdownLink(content, child, annotatorSettings)
                     MarkdownElementTypes.SHORT_REFERENCE_LINK -> appendMarkdownReference(content, child, annotatorSettings)
                     MarkdownElementTypes.FULL_REFERENCE_LINK -> appendMarkdownReference(content, child, annotatorSettings)
+                    LITERAL_REFERENCE -> buildMarkdownAnnotatedString(
+                        content = content,
+                        children = child.children.flatMap {
+                            if (it.type == MarkdownElementTypes.LINK_TEXT || it.type == MarkdownElementTypes.LINK_LABEL) it.children else listOf(it)
+                        },
+                        annotatorSettings = annotatorSettings,
+                    )
 
                     // GFM math ($...$ and $$...$$). We don't typeset LaTeX, but the raw source
                     // must survive: without these branches the whole span (delimiters and the
