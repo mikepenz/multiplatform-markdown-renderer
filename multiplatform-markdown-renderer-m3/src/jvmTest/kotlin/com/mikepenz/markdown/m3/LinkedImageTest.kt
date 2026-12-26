@@ -25,7 +25,10 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
+import com.mikepenz.markdown.compose.extendedspans.RoundedCornerSpanPainter
 import com.mikepenz.markdown.model.ImageData
+import com.mikepenz.markdown.model.markdownExtendedSpans
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
@@ -58,7 +61,11 @@ private const val TWO = "https://example.com/two"
 class LinkedImageTest {
     private val isImage = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
 
-    private fun render(document: String, inlineImageAsBlock: Boolean = true, check: ComposeUiTest.(opened: MutableList<String>) -> Unit) =
+    private fun render(
+        document: String,
+        inlineImageAsBlock: Boolean = true,
+        withExtendedSpans: Boolean = false,
+        check: ComposeUiTest.(opened: MutableList<String>) -> Unit) =
         runComposeUiTest {
             val opened = mutableListOf<String>()
             val parsed = parseMarkdown(document) as State.Success
@@ -70,6 +77,9 @@ class LinkedImageTest {
                 }) {
                     Markdown(
                         state = parsed,
+                        extendedSpans = if (withExtendedSpans) {
+                            markdownExtendedSpans { remember { ExtendedSpans(RoundedCornerSpanPainter()) } }
+                        } else markdownExtendedSpans(),
                         imageTransformer = FixedImages,
                         annotator = markdownAnnotator(config = markdownAnnotatorConfig(inlineImageAsBlock = inlineImageAsBlock)),
                         modifier = Modifier.width(400.dp),
@@ -177,18 +187,23 @@ class LinkedImageTest {
         }
     }
 
-    /** A link has a text style of its own, which must not give the hidden URL its width back. */
+    /**
+     * A link has a text style of its own, which must not give the hidden URL its width back.
+     * Extended spans rebuild the text, with the links after all other styles.
+     */
     @Test
     fun theUrlOfALinkedImageTakesNoSpace() {
-        fun wordArea(imageUrl: String): Rect {
+        fun wordArea(imageUrl: String, withExtendedSpans: Boolean): Rect {
             lateinit var area: Rect
-            render("[![a]($imageUrl)]($ONE) then [word]($TWO)") {
+            render("[![a]($imageUrl)]($ONE) then [word]($TWO)", withExtendedSpans = withExtendedSpans) {
                 val links = onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes()
                 area = links.last().boundsInRoot
             }
             return area
         }
 
-        assertEquals(wordArea("x"), wordArea(SMALL))
+        listOf(false, true).forEach { spans ->
+            assertEquals(wordArea("x", spans), wordArea(SMALL, spans), "with extended spans: $spans")
+        }
     }
 }

@@ -262,13 +262,13 @@ private fun MarkdownTextSegment(
     animations: MarkdownAnimations,
     onTextLayout: ((TextLayoutResult, Color?) -> Unit)?,
 ) {
-    val shown = remember(segment) { segment.withOneCharacterPlaceholders() }
     // Apply ExtendedSpans per-segment so the (0..0) marker the extender
     // adds is preserved in each rendered slice and `drawBehind` aligns
     // with the segment's own text layout.
     val extended = if (extendedSpans != null) {
-        remember(shown) { extendedSpans.extend(shown) }
-    } else shown
+        remember(segment) { extendedSpans.extend(segment) }
+    } else segment
+    val shown = remember(extended) { extended.withOneCharacterPlaceholders() }
     val segmentDrawModifier = if (extendedSpans != null) {
         modifier.drawBehind(extendedSpans)
     } else modifier
@@ -280,7 +280,7 @@ private fun MarkdownTextSegment(
         segmentDrawModifier
     }
     MarkdownBasicText(
-        text = extended,
+        text = shown,
         modifier = finalModifier.let { animations.animateTextSize(it) },
         style = style,
         inlineContent = inlineContent,
