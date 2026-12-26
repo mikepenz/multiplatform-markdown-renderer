@@ -6,6 +6,9 @@ plugins {
 android {
     namespace = "com.mikepenz.markdown.benchmark"
 
+    // CI uploads every module's lint SARIF under one category, which takes a single file: the one of :sample:android.
+    lint { sarifReport = false }
+
     defaultConfig {
         applicationId = "com.mikepenz.markdown.benchmark"
         // Lets two builds sit side by side to compare them: -Pbenchmark.idSuffix=base
