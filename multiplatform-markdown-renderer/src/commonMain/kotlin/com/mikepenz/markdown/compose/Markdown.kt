@@ -414,10 +414,11 @@ fun StreamingMarkdownSuccess(
     val content = streamingMarkdownState.content
 
     Column(modifier) {
-        snapshot.stableAst.forEach { node ->
-            MarkdownElementInternal(node, components, content)
-        }
-        snapshot.unstableAstTail.forEach { node ->
+        val stable = snapshot.stableAst
+        val tail = snapshot.unstableAstTail
+        // A single call site for both lists: a block keeps its composition when it moves from the tail to the stable list.
+        for (index in 0 until stable.size + tail.size) {
+            val node = if (index < stable.size) stable[index] else tail[index - stable.size]
             MarkdownElementInternal(node, components, content)
         }
     }
