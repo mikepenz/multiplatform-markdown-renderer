@@ -229,8 +229,22 @@ fun MarkdownTableBasicText(
         pop()
     }
 
-    val transformer = LocalImageTransformer.current
     val userInlineContent = LocalMarkdownInlineContent.current.inlineContent
+
+    // Only inline images need the size of the cell. Reading parent coordinates during placement makes
+    // Compose place the cell again whenever an ancestor moves, so cells without images skip it.
+    if (!text.hasInlineImages()) {
+        MarkdownBasicText(
+            text = text,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            inlineContent = userInlineContent,
+        )
+        return
+    }
+
+    val transformer = LocalImageTransformer.current
     val inlineImageWidth = LocalImageWidth.current
     val density = LocalDensity.current
 
