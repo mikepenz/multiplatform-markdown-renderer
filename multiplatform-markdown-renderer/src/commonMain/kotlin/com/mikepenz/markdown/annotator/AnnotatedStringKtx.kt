@@ -20,9 +20,11 @@ import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import com.mikepenz.markdown.utils.innerList
 import com.mikepenz.markdown.utils.mapAutoLinkToType
 import com.mikepenz.markdown.utils.resolveImageLink
+import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.CompositeASTNode
 import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.MarkdownFlavourDescriptor
@@ -123,6 +125,20 @@ fun String.buildMarkdownAnnotatedString(
     pop()
 }
 
+/** A reference inside an inline link label. Links cannot nest, so it is rendered as written. */
+private val LITERAL_REFERENCE = IElementType("LITERAL_REFERENCE")
+
+/**
+ * Marks all references in a link label as literal. The information is part of the nodes, so it
+ * also reaches custom annotators which recurse through the public functions.
+ */
+private fun List<ASTNode>.toLiteralReferences(): List<ASTNode> = map { node ->
+    if (node !is CompositeASTNode) return@map node
+    val isReference = node.type == MarkdownElementTypes.SHORT_REFERENCE_LINK ||
+        node.type == MarkdownElementTypes.FULL_REFERENCE_LINK
+    CompositeASTNode(if (isReference) LITERAL_REFERENCE else node.type, node.children.toLiteralReferences())
+}
+
 /**
  * Appends a Markdown link to the `AnnotatedString.Builder`.
  *
@@ -148,7 +164,7 @@ fun AnnotatedString.Builder.appendMarkdownLink(
     if (annotation != null) {
         if (text != null) annotatorSettings.referenceLinkHandler?.store(text, annotation)
         withLink(LinkAnnotation.Url(annotation, annotatorSettings.linkTextSpanStyle, annotatorSettings.linkInteractionListener)) {
-            buildMarkdownAnnotatedString(content, linkText.mapAutoLinkToType(), annotatorSettings, insideLink = true)
+            buildMarkdownAnnotatedString(content, linkText.toLiteralReferences().mapAutoLinkToType(), annotatorSettings)
         }
     } else {
         buildMarkdownAnnotatedString(content, linkText, annotatorSettings)
@@ -167,15 +183,6 @@ fun AnnotatedString.Builder.appendMarkdownReference(
     node: ASTNode,
     annotatorSettings: AnnotatorSettings,
 ) {
-    appendMarkdownReference(content, node, annotatorSettings, insideLink = false)
-}
-
-private fun AnnotatedString.Builder.appendMarkdownReference(
-    content: String,
-    node: ASTNode,
-    annotatorSettings: AnnotatorSettings,
-    insideLink: Boolean,
-) {
     val full = node.type == MarkdownElementTypes.FULL_REFERENCE_LINK
     val labelNode = node.findChildOfType(MarkdownElementTypes.LINK_LABEL)
     val linkText = if (full) {
@@ -190,7 +197,7 @@ private fun AnnotatedString.Builder.appendMarkdownReference(
     }
 
     val label = labelNode.getUnescapedTextInNode(content)
-    val url = if (insideLink) null else annotatorSettings.referenceLinkHandler?.find(label)?.takeIf { it.isNotEmpty() }
+    val url = annotatorSettings.referenceLinkHandler?.find(label)?.takeIf { it.isNotEmpty() }
 
     if (url != null) {
         withLink(LinkAnnotation.Url(url, annotatorSettings.linkTextSpanStyle, annotatorSettings.linkInteractionListener)) {
@@ -200,9 +207,9 @@ private fun AnnotatedString.Builder.appendMarkdownReference(
         // if no reference is found, reference links are rendered as their individual components
         val linkText = node.findChildOfType(MarkdownElementTypes.LINK_TEXT)
         if (linkText != null) {
-            buildMarkdownAnnotatedString(content, linkText.children, annotatorSettings, insideLink)
+            buildMarkdownAnnotatedString(content, linkText, annotatorSettings)
         }
-        buildMarkdownAnnotatedString(content, labelNode.children, annotatorSettings, insideLink)
+        buildMarkdownAnnotatedString(content, labelNode, annotatorSettings)
     }
 }
 
@@ -279,15 +286,6 @@ fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
     children: List<ASTNode>,
     annotatorSettings: AnnotatorSettings,
 ) {
-    buildMarkdownAnnotatedString(content, children, annotatorSettings, insideLink = false)
-}
-
-private fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
-    content: String,
-    children: List<ASTNode>,
-    annotatorSettings: AnnotatorSettings,
-    insideLink: Boolean,
-) {
     val annotate = annotatorSettings.annotator.annotate
     val eolAsNewLine = annotatorSettings.annotator.config.eolAsNewLine
     var skipIfNext: Any? = null
@@ -298,7 +296,7 @@ private fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
 
                 when (child.type) {
                     // Element types
-                    MarkdownElementTypes.PARAGRAPH -> buildMarkdownAnnotatedString(content, child.children, annotatorSettings, insideLink)
+                    MarkdownElementTypes.PARAGRAPH -> buildMarkdownAnnotatedString(content = content, node = child, annotatorSettings = annotatorSettings)
 
                     MarkdownElementTypes.IMAGE -> child.resolveImageLink(content, annotatorSettings.referenceLinkHandler)?.let { imageUrl ->
                         appendInlineContent("${MARKDOWN_TAG_IMAGE_URL}_$imageUrl", imageUrl)
@@ -306,19 +304,19 @@ private fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
 
                     MarkdownElementTypes.EMPH -> {
                         pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
-                        buildMarkdownAnnotatedString(content, child.children, annotatorSettings, insideLink)
+                        buildMarkdownAnnotatedString(content, child, annotatorSettings)
                         pop()
                     }
 
                     MarkdownElementTypes.STRONG -> {
                         pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                        buildMarkdownAnnotatedString(content, child.children, annotatorSettings, insideLink)
+                        buildMarkdownAnnotatedString(content, child, annotatorSettings)
                         pop()
                     }
 
                     GFMElementTypes.STRIKETHROUGH -> {
                         pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-                        buildMarkdownAnnotatedString(content, child.children, annotatorSettings, insideLink)
+                        buildMarkdownAnnotatedString(content, child, annotatorSettings)
                         pop()
                     }
 
@@ -326,15 +324,22 @@ private fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
                         pushStyle(annotatorSettings.codeSpanStyle)
                         // A line must not end between the padding and the code, so no-break spaces are required.
                         append('\u00A0')
-                        buildMarkdownAnnotatedString(content, child.children.innerList(), annotatorSettings, insideLink)
+                        buildMarkdownAnnotatedString(content, child.children.innerList(), annotatorSettings)
                         append('\u00A0')
                         pop()
                     }
 
                     MarkdownElementTypes.AUTOLINK -> appendAutoLink(content, child, annotatorSettings)
                     MarkdownElementTypes.INLINE_LINK -> appendMarkdownLink(content, child, annotatorSettings)
-                    MarkdownElementTypes.SHORT_REFERENCE_LINK,
-                    MarkdownElementTypes.FULL_REFERENCE_LINK -> appendMarkdownReference(content, child, annotatorSettings, insideLink)
+                    MarkdownElementTypes.SHORT_REFERENCE_LINK -> appendMarkdownReference(content, child, annotatorSettings)
+                    MarkdownElementTypes.FULL_REFERENCE_LINK -> appendMarkdownReference(content, child, annotatorSettings)
+                    LITERAL_REFERENCE -> buildMarkdownAnnotatedString(
+                        content = content,
+                        children = child.children.flatMap {
+                            if (it.type == MarkdownElementTypes.LINK_TEXT || it.type == MarkdownElementTypes.LINK_LABEL) it.children else listOf(it)
+                        },
+                        annotatorSettings = annotatorSettings,
+                    )
 
                     // GFM math ($...$ and $$...$$). We don't typeset LaTeX, but the raw source
                     // must survive: without these branches the whole span (delimiters and the
@@ -347,7 +352,7 @@ private fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
                         pushStyle(annotatorSettings.highlightSpanStyle)
                         // Each delimiter consists of two EQUALS tokens. Keep any equals signs
                         // inside the span, and recursively render its inline formatting.
-                        buildMarkdownAnnotatedString(content, child.children.drop(2).dropLast(2), annotatorSettings, insideLink)
+                        buildMarkdownAnnotatedString(content, child.children.drop(2).dropLast(2), annotatorSettings)
                         pop()
                     }
 

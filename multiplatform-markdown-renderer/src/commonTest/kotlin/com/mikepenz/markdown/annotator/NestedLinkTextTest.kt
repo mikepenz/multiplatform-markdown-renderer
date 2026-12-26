@@ -4,6 +4,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.parseMarkdown
@@ -28,15 +29,37 @@ class NestedLinkTextTest {
         assertLinks(content, listOf("[site]" to outer, "site" to url))
     }
 
-    private fun assertLinks(content: String, expected: List<Pair<String, String>>) {
+    @Test
+    fun collapsedReferenceKeepsAllBrackets() {
+        assertLinks("[see [site][]]($url)\n\n[site]: $url", listOf("see [site][]" to url))
+    }
+
+    @Test
+    fun customAnnotatorRecursingInsideLinkKeepsBrackets() {
+        lateinit var settings: DefaultAnnotatorSettings
+        val annotator = markdownAnnotator { content, child ->
+            val handled = child.type == MarkdownElementTypes.STRONG
+            if (handled) buildMarkdownAnnotatedString(content, child, settings)
+            handled
+        }
+        assertLinks("[**[site]**]($url)\n\n[site]: $url", listOf("[site]" to url), annotator) { settings = it }
+    }
+
+    private fun assertLinks(
+        content: String,
+        expected: List<Pair<String, String>>,
+        annotator: MarkdownAnnotator = markdownAnnotator(),
+        onSettings: (DefaultAnnotatorSettings) -> Unit = {},
+    ) {
         val state = assertIs<State.Success>(parseMarkdown(content, lookupLinks = true))
         val settings = DefaultAnnotatorSettings(
             linkTextSpanStyle = TextLinkStyles(),
             codeSpanStyle = SpanStyle(),
             highlightSpanStyle = SpanStyle(),
-            annotator = markdownAnnotator(),
+            annotator = annotator,
             referenceLinkHandler = state.referenceLinkHandler,
         )
+        onSettings(settings)
         val paragraphs = state.node.children.filter { it.type == MarkdownElementTypes.PARAGRAPH }
         assertEquals(expected.size, paragraphs.size)
         paragraphs.zip(expected).forEach { (paragraph, link) ->
