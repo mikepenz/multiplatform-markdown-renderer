@@ -28,61 +28,12 @@ internal fun AnnotatedString.linkAt(start: Int, end: Int): LinkAnnotation? =
     getLinkAnnotations(start, end).firstOrNull()?.item
 
 /**
- * Whether the line offsets of a text layout count a placeholder as one character, whatever the length of the
- * text it replaces. Links behind a longer one can't be clicked there.
- */
-internal expect val placeholderCountsAsOneCharacter: Boolean
-
-/** Makes the images of a text with links work together with them. Text without links is returned as it is. */
-internal fun AnnotatedString.prepareImagesForLinks(shortenImageText: Boolean = placeholderCountsAsOneCharacter): AnnotatedString {
-    if (getLinkAnnotations(0, length).isEmpty()) return this
-    return (if (shortenImageText) withShortImageText() else this).keyImagesByLink()
-}
-
-/**
- * Replaces the URL which stands in for an image by a single object replacement character. Any other text a
- * custom annotator gave an image is kept, and so is the string built by `buildMarkdownAnnotatedString`.
- */
-private fun AnnotatedString.withShortImageText(): AnnotatedString {
-    val urls = getStringAnnotations(0, length)
-        .filter { it.item.startsWith(IMAGE_ID_PREFIX) && it.end - it.start > 1 && text.substring(it.start, it.end) == imageUrlOfId(it.item) }
-        .sortedBy { it.start }
-    if (urls.isEmpty()) return this
-
-    val shortened = buildString {
-        var cursor = 0
-        urls.forEach {
-            append(this@withShortImageText.text, cursor, it.start)
-            append('\uFFFC')
-            cursor = it.end
-        }
-        append(this@withShortImageText.text, cursor, this@withShortImageText.length)
-    }
-
-    fun moved(offset: Int): Int {
-        var removed = 0
-        for (url in urls) {
-            if (offset <= url.start) break
-            if (offset < url.end) return url.start - removed + 1
-            removed += url.end - url.start - 1
-        }
-        return offset - removed
-    }
-
-    val annotations = mutableListOf<AnnotatedString.Range<out AnnotatedString.Annotation>>()
-    mapAnnotations {
-        annotations += AnnotatedString.Range(it.item, moved(it.start), moved(it.end), it.tag)
-        it
-    }
-    return AnnotatedString(shortened, annotations)
-}
-
-/**
  * Gives an image inside a link an inline content id of its own link. Inline content is looked up by id,
  * so the same image in two different links would otherwise be built once and open only one of them.
  */
-private fun AnnotatedString.keyImagesByLink(): AnnotatedString {
+internal fun AnnotatedString.keyImagesByLink(): AnnotatedString {
     val links = getLinkAnnotations(0, length)
+    if (links.isEmpty()) return this
     return mapAnnotations { range ->
         val id = (range.item as? StringAnnotation)?.value
         if (id == null || !id.startsWith(IMAGE_ID_PREFIX)) return@mapAnnotations range

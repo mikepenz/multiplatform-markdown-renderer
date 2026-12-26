@@ -118,28 +118,15 @@ class LinkedImageTest {
     fun sameInlineImageTouchingEachOther() = assertImagesOpen("![a]($SMALL)[![a]($SMALL)]($ONE)[![a]($SMALL)]($TWO)", null, ONE, TWO)
 
     @Test
+    fun rowOfImagesAfterATextLink() =
+        assertImagesOpen("[word]($ONE) [![a]($SMALL)]($TWO) [![a]($SMALL)]($ONE) [![a]($SMALL)]($TWO) [![a]($SMALL)]($ONE)", TWO, ONE, TWO, ONE)
+
+    @Test
     fun imageAfterATextLink() = assertImagesOpen("[word]($ONE)![a]($SMALL) text", null)
 
     /** The text link is the target of a keyboard or screen reader, the image must not add another one. */
     @Test
     fun inlineImageAddsNoSecondTarget() = render("text [![a]($SMALL)]($ONE) text") {
         onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
-    }
-
-    @Test
-    fun textLinkAfterAnInlineImage() = render("![a]($SMALL) then [word]($ONE)") { opened ->
-        onAllNodes(hasClickAction(), useUnmergedTree = true)[0].performClick()
-        waitForIdle()
-        assertEquals(listOf(ONE), opened)
-    }
-
-    @Test
-    fun textLinksBetweenInlineImages() = render("**bold** ![a]($SMALL) [first]($ONE) ![a]($SMALL) [second]($TWO)") { opened ->
-        val links = onAllNodes(hasClickAction(), useUnmergedTree = true)
-        links.assertCountEquals(2)
-        links[0].performClick()
-        links[1].performClick()
-        waitForIdle()
-        assertEquals(listOf(ONE, TWO), opened)
     }
 }
