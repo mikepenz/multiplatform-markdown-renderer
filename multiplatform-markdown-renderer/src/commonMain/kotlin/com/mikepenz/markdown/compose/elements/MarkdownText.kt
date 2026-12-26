@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
 import com.mikepenz.markdown.compose.extendedspans.drawBehind
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.ImageWidth
+import com.mikepenz.markdown.model.MarkdownAnimations
 import com.mikepenz.markdown.model.MarkdownAnnotatorConfig
 import com.mikepenz.markdown.utils.MARKDOWN_TAG_IMAGE_URL
 import com.mikepenz.markdown.utils.toPxOrZero
@@ -125,7 +125,20 @@ fun MarkdownText(
     val density = LocalDensity.current
     val annotatorConfig = LocalMarkdownAnnotator.current.config
 
-    val layoutResult: MutableState<TextLayoutResult?> = remember { mutableStateOf(null) }
+    // Text without inline images needs none of the image sizing and promotion state below.
+    if (!content.hasInlineImages()) {
+        val segment: @Composable (Modifier) -> Unit = { segmentModifier ->
+            MarkdownTextSegment(content, segmentModifier, style, inlineContent.inlineContent, extendedSpans, baseColor, animations, onTextLayout)
+        }
+        if (content.hasLinks()) {
+            // Pin descendants (text + inline link nodes) to source order, see the image path below (#487).
+            Box(modifier = modifier.semantics { isTraversalGroup = true }) { segment(Modifier) }
+        } else {
+            segment(modifier)
+        }
+        return
+    }
+
     val containerSize = remember { mutableStateOf(Size.Unspecified) }
     val imageSizeByLink = remember { mutableStateMapOf<String, Size>() }
 
@@ -193,39 +206,11 @@ fun MarkdownText(
     }
 
     val textSegment: @Composable (AnnotatedString, Modifier) -> Unit = { segment, segmentModifier ->
-        // Apply ExtendedSpans per-segment so the (0..0) marker the extender
-        // adds is preserved in each rendered slice and `drawBehind` aligns
-        // with the segment's own text layout.
-        val extended = if (extendedSpans != null) {
-            remember(segment) { extendedSpans.extend(segment) }
-        } else segment
-        val segmentDrawModifier = if (extendedSpans != null) {
-            segmentModifier.drawBehind(extendedSpans)
-        } else segmentModifier
-        val hasSegmentLinks = segment.getLinkAnnotations(0, segment.length).isNotEmpty()
-        // #569: a paragraph with links merges so TalkBack reads it. Inside a list item the item merges instead (#668),
-        // so the paragraph is read in the same stop as the item's marker.
-        val finalModifier = if (hasSegmentLinks && !LocalMarkdownMergingAncestor.current) {
-            segmentDrawModifier.semantics(mergeDescendants = true) { }
-        } else {
-            segmentDrawModifier
-        }
-        MarkdownBasicText(
-            text = extended,
-            modifier = finalModifier.let { animations.animateTextSize(it) },
-            style = style,
-            inlineContent = resolvedInlineContent,
-            onTextLayout = { result ->
-                layoutResult.value = result
-                extendedSpans?.onTextLayout(result, baseColor)
-                onTextLayout?.invoke(result, baseColor)
-            }
-        )
+        MarkdownTextSegment(segment, segmentModifier, style, resolvedInlineContent, extendedSpans, baseColor, animations, onTextLayout)
     }
 
     if (blockImageRanges.isEmpty()) {
-        val hasLinks = content.getLinkAnnotations(0, content.length).isNotEmpty()
-        if (hasLinks) {
+        if (content.hasLinks()) {
             Box(modifier = containerModifier(modifier)) {
                 textSegment(content, Modifier)
             }
@@ -253,6 +238,48 @@ fun MarkdownText(
             }
         }
     }
+}
+
+private fun AnnotatedString.hasLinks(): Boolean = getLinkAnnotations(0, length).isNotEmpty()
+
+/** A single text of [MarkdownText]: the whole content, or a slice of it between two block images. */
+@Composable
+private fun MarkdownTextSegment(
+    segment: AnnotatedString,
+    modifier: Modifier,
+    style: TextStyle,
+    inlineContent: Map<String, InlineTextContent>,
+    extendedSpans: ExtendedSpans?,
+    baseColor: Color,
+    animations: MarkdownAnimations,
+    onTextLayout: ((TextLayoutResult, Color?) -> Unit)?,
+) {
+    // Apply ExtendedSpans per-segment so the (0..0) marker the extender
+    // adds is preserved in each rendered slice and `drawBehind` aligns
+    // with the segment's own text layout.
+    val extended = if (extendedSpans != null) {
+        remember(segment) { extendedSpans.extend(segment) }
+    } else segment
+    val segmentDrawModifier = if (extendedSpans != null) {
+        modifier.drawBehind(extendedSpans)
+    } else modifier
+    // #569: a paragraph with links merges so TalkBack reads it. Inside a list item the item merges instead (#668),
+    // so the paragraph is read in the same stop as the item's marker.
+    val finalModifier = if (segment.hasLinks() && !LocalMarkdownMergingAncestor.current) {
+        segmentDrawModifier.semantics(mergeDescendants = true) { }
+    } else {
+        segmentDrawModifier
+    }
+    MarkdownBasicText(
+        text = extended,
+        modifier = finalModifier.let { animations.animateTextSize(it) },
+        style = style,
+        inlineContent = inlineContent,
+        onTextLayout = { result ->
+            extendedSpans?.onTextLayout(result, baseColor)
+            onTextLayout?.invoke(result, baseColor)
+        }
+    )
 }
 
 internal fun collectImageNodes(root: ASTNode): List<ASTNode> {
