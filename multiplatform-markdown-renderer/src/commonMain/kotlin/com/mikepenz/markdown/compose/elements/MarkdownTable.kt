@@ -19,6 +19,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -48,6 +49,9 @@ import org.intellij.markdown.flavours.gfm.GFMElementTypes.HEADER
 import org.intellij.markdown.flavours.gfm.GFMElementTypes.ROW
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes.CELL
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes.TABLE_SEPARATOR
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Internal hook so the table iteration can pass the current body row index
@@ -56,6 +60,28 @@ import org.intellij.markdown.flavours.gfm.GFMTokenTypes.TABLE_SEPARATOR
  * implementations can read this to set their own collection semantics.
  */
 val LocalTableRowIndex = compositionLocalOf { 1 }
+
+/** The width in pixels the rows of the surrounding [MarkdownTable] are laid out with, or 0 if it is not known. */
+private val LocalTableRowWidth = compositionLocalOf { 0 }
+
+/**
+ * The width [cell] gets in a [MarkdownTableRow], whose cells share the row by weight. Unspecified outside of a table.
+ * The images of the cell can then be sized before it is measured.
+ */
+@Composable
+private fun expectedCellContainer(cell: ASTNode): Size {
+    val rowWidth = LocalTableRowWidth.current
+    val cells = cell.parent?.children?.filter { it.type == CELL } ?: return Size.Unspecified
+    val index = cells.indexOf(cell)
+    if (rowWidth <= 0 || index < 0) return Size.Unspecified
+
+    val padding = with(LocalDensity.current) { LocalMarkdownDimens.current.tableCellPadding.roundToPx() }
+    // As `Row` does it: pixels lost or gained by rounding the shares are handed out to the first children.
+    val share = (rowWidth / cells.size.toFloat()).roundToInt()
+    val remainder = rowWidth - share * cells.size
+    val width = share + (if (index < abs(remainder)) remainder.sign else 0) - 2 * padding
+    return if (width > 0) Size(width.toFloat(), UNLIMITED_IMAGE_CONTAINER_HEIGHT_PX) else Size.Unspecified
+}
 
 @Composable
 fun MarkdownTable(
@@ -92,23 +118,30 @@ fun MarkdownTable(
             }
     ) {
         val scrollable = maxWidth <= tableWidth
+        val rowWidth = when {
+            scrollable -> with(LocalDensity.current) { tableWidth.roundToPx() }
+            constraints.hasBoundedWidth -> constraints.maxWidth
+            else -> 0
+        }
         Column(
             modifier = if (scrollable) {
                 Modifier.horizontalScroll(rememberScrollState()).requiredWidth(tableWidth)
             } else Modifier.fillMaxWidth()
         ) {
-            // Body rows start at semantic index 1 because the header occupies row 0.
-            var rowIndex = 1
-            node.children.forEach {
-                when (it.type) {
-                    HEADER -> headerBlock(content, it, tableWidth, style)
-                    ROW -> {
-                        CompositionLocalProvider(LocalTableRowIndex provides rowIndex) {
-                            rowBlock(content, it, tableWidth, style)
+            CompositionLocalProvider(LocalTableRowWidth provides rowWidth) {
+                // Body rows start at semantic index 1 because the header occupies row 0.
+                var rowIndex = 1
+                node.children.forEach {
+                    when (it.type) {
+                        HEADER -> headerBlock(content, it, tableWidth, style)
+                        ROW -> {
+                            CompositionLocalProvider(LocalTableRowIndex provides rowIndex) {
+                                rowBlock(content, it, tableWidth, style)
+                            }
+                            rowIndex++
                         }
-                        rowIndex++
+                        TABLE_SEPARATOR -> MarkdownDivider()
                     }
-                    TABLE_SEPARATOR -> MarkdownDivider()
                 }
             }
         }
@@ -242,7 +275,7 @@ fun MarkdownTableBasicText(
     val inlineImageWidth = LocalImageWidth.current
     val density = LocalDensity.current
 
-    val imageSizes = rememberImageSizes()
+    val imageSizes = rememberImageSizes(initialContainer = expectedCellContainer(cell))
     val containerSize = imageSizes.container
     val imageSizeByLink = imageSizes.byLink
     val imageSizeByLinkSnapshot = imageSizeByLink.toPersistentMap()

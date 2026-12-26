@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.model.ImageTransformer
 
 /** Stands for "no height limit". Finite, so that a custom `placeholderConfig` never computes with infinity. */
-private const val UNLIMITED_IMAGE_CONTAINER_HEIGHT_PX = 100_000f
+internal const val UNLIMITED_IMAGE_CONTAINER_HEIGHT_PX = 100_000f
 
 /**
  * Reports the space offered to a text, which is what its inline images have to fit into.

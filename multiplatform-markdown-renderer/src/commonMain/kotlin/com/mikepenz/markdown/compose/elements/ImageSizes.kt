@@ -47,6 +47,10 @@ private inline fun Size.packedOrNaN(dimension: Size.() -> Float): Float = if (is
 /**
  * The [ImageSizes] of a text. They are saved, so that a text which is composed again, after it scrolled back into a lazy
  * list or after navigating back, is laid out at its final size instead of starting at the placeholder size.
+ *
+ * @param initialContainer the space the text is expected to be offered. Measuring it reports the actual space, which
+ *   only composes the text again if it differs.
  */
 @Composable
-internal fun rememberImageSizes(): ImageSizes = rememberSaveable(saver = ImageSizesSaver) { ImageSizes() }
+internal fun rememberImageSizes(initialContainer: Size = Size.Unspecified): ImageSizes =
+    rememberSaveable(saver = ImageSizesSaver) { ImageSizes(initialContainer) }
