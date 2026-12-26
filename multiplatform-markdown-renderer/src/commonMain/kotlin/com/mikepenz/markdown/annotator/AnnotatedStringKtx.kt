@@ -310,7 +310,9 @@ fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
                     MarkdownElementTypes.PARAGRAPH -> buildMarkdownAnnotatedString(content = content, node = child, annotatorSettings = annotatorSettings)
 
                     MarkdownElementTypes.IMAGE -> child.resolveImageLink(content, annotatorSettings.referenceLinkHandler)?.let { imageUrl ->
-                        appendInlineContent("${MARKDOWN_TAG_IMAGE_URL}_$imageUrl", imageUrl)
+                        // The alternate text has to be one character. Outside of Android the line offsets of a text layout count
+                        // a placeholder as one, and links behind a longer one can't be clicked.
+                        appendInlineContent("${MARKDOWN_TAG_IMAGE_URL}_$imageUrl", "\uFFFC")
                     }
 
                     MarkdownElementTypes.EMPH -> {
