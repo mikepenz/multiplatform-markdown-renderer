@@ -322,7 +322,7 @@ Markdown(
 )
 ```
 
-The initial index counts rendered top-level Markdown nodes starting at zero. It may differ from the source line number.
+Item indices count every entry in `state.node.children`, starting at zero. This includes line breaks, so they don't match paragraph or line numbers.
 
 ### Parse Markdown in VM
 

@@ -24,6 +24,8 @@ import com.mikepenz.markdown.model.StreamingMarkdownState
  * @param components The MarkdownComponents instance containing the components to use.
  * @param modifier The modifier to be applied to the container.
  * @param contentPadding The padding to be applied to the scrolling container.
+ * @param lazyListState The scroll state of the list. Item indices count every entry in
+ * `state.node.children`, including line breaks, so they don't match paragraph or line numbers.
  */
 @Composable
 fun LazyMarkdownSuccess(
@@ -31,22 +33,7 @@ fun LazyMarkdownSuccess(
     components: MarkdownComponents,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-) {
-    LazyMarkdownSuccess(state, components, modifier, contentPadding, lazyListState = rememberLazyListState())
-}
-
-/**
- * Renders parsed markdown in a [LazyColumn] with caller-controlled scrolling.
- *
- * @param lazyListState The scroll state of the list. Item indices refer to top-level Markdown nodes.
- */
-@Composable
-fun LazyMarkdownSuccess(
-    state: State.Success,
-    components: MarkdownComponents,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
-    lazyListState: LazyListState,
+    lazyListState: LazyListState = rememberLazyListState(),
 ) {
     // Extract nodes for rendering
     val nodes = remember(state.node) { state.node.children }
@@ -69,27 +56,22 @@ fun LazyMarkdownSuccess(
     }
 }
 
-/**
- * Renders the parsed streaming markdown content in a [LazyColumn].
- */
+@Deprecated("Binary compatibility.", level = DeprecationLevel.HIDDEN)
 @Composable
 fun LazyMarkdownSuccess(
-    streamingMarkdownState: StreamingMarkdownState,
-    snapshot: StreamingMarkdownState.Snapshot,
+    state: State.Success,
     components: MarkdownComponents,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    LazyMarkdownSuccess(
-        streamingMarkdownState, snapshot, components, modifier, contentPadding,
-        lazyListState = rememberLazyListState(),
-    )
+    LazyMarkdownSuccess(state, components, modifier, contentPadding, rememberLazyListState())
 }
 
 /**
- * Renders streaming markdown in a [LazyColumn] with caller-controlled scrolling.
+ * Renders the parsed streaming markdown content in a [LazyColumn].
  *
- * @param lazyListState The scroll state of the list. Item indices refer to top-level Markdown nodes.
+ * @param lazyListState The scroll state of the list. Item indices count every entry in
+ * `snapshot.stableAst` followed by `snapshot.unstableAstTail`, including line breaks.
  */
 @Composable
 fun LazyMarkdownSuccess(
@@ -98,7 +80,7 @@ fun LazyMarkdownSuccess(
     components: MarkdownComponents,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    lazyListState: LazyListState,
+    lazyListState: LazyListState = rememberLazyListState(),
 ) {
     val content = streamingMarkdownState.content
     val nodes = remember(snapshot) { snapshot.stableAst + snapshot.unstableAstTail }
@@ -116,4 +98,16 @@ fun LazyMarkdownSuccess(
             MarkdownElementInternal(node, components, content)
         }
     }
+}
+
+@Deprecated("Binary compatibility.", level = DeprecationLevel.HIDDEN)
+@Composable
+fun LazyMarkdownSuccess(
+    streamingMarkdownState: StreamingMarkdownState,
+    snapshot: StreamingMarkdownState.Snapshot,
+    components: MarkdownComponents,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+) {
+    LazyMarkdownSuccess(streamingMarkdownState, snapshot, components, modifier, contentPadding, rememberLazyListState())
 }
