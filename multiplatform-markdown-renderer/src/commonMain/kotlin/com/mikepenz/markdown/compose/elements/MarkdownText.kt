@@ -195,8 +195,10 @@ fun MarkdownText(
     val resolvedInlineContent = resolved.first
     val blockImageRanges = resolved.second
 
+    // Remembered here, as a lambda created inside `sizeForImages` would be a new one for every composition.
+    val onContainerSize: (Size) -> Unit = remember(containerSize) { { containerSize.value = it } }
     val sizeForImages: Modifier.() -> Modifier = {
-        if (content.hasInlineImages()) imageContainerSize { containerSize.value = it } else this
+        if (content.hasInlineImages()) imageContainerSize(onSize = onContainerSize) else this
     }
 
     val containerModifier: @Composable (Modifier) -> Modifier = { base ->
