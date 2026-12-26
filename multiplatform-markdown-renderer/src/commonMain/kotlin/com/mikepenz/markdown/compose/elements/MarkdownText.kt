@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -28,7 +27,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import androidx.compose.ui.unit.toSize
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
@@ -184,15 +182,14 @@ fun MarkdownText(
     val resolvedInlineContent = resolved.first
     val blockImageRanges = resolved.second
 
+    val sizeForImages: Modifier.() -> Modifier = {
+        if (content.hasInlineImages()) imageContainerSize { containerSize.value = it } else this
+    }
+
     val containerModifier: @Composable (Modifier) -> Modifier = { base ->
         // Pin descendants (text + inline link nodes) to source order. Without this,
         // TalkBack reorders interactive link nodes after non-interactive text — see #487.
-        base.semantics { isTraversalGroup = true }.onPlaced {
-            if (!it.isAttached) return@onPlaced
-            it.parentLayoutCoordinates?.also { coordinates ->
-                containerSize.value = coordinates.size.toSize()
-            }
-        }
+        base.semantics { isTraversalGroup = true }.sizeForImages()
     }
 
     val textSegment: @Composable (AnnotatedString, Modifier) -> Unit = { segment, segmentModifier ->
@@ -233,12 +230,7 @@ fun MarkdownText(
                 textSegment(content, Modifier)
             }
         } else {
-            textSegment(content, modifier.onPlaced {
-                if (!it.isAttached) return@onPlaced
-                it.parentLayoutCoordinates?.also { coordinates ->
-                    containerSize.value = coordinates.size.toSize()
-                }
-            })
+            textSegment(content, modifier.sizeForImages())
         }
     } else {
         val components = LocalMarkdownComponents.current
