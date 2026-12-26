@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -149,11 +150,7 @@ fun MarkdownText(
         }
     }
 
-    val imageSizes = rememberImageSizes(
-        maxSavedHeight = if (annotatorConfig.inlineImageAsBlock && lineHeightPx > 0f) {
-            lineHeightPx * MarkdownAnnotatorConfig.BLOCK_FALLBACK_LINE_MULTIPLIER
-        } else Float.POSITIVE_INFINITY
-    )
+    val imageSizes = rememberImageSizes()
     val containerSize = imageSizes.container
     val imageSizeByLink = imageSizes.byLink
 
@@ -229,10 +226,12 @@ fun MarkdownText(
                 if (range.start > cursor) {
                     textSegment(content.subSequence(cursor, range.start), Modifier)
                 }
-                if (sourceContent != null && range.imageNode != null) {
-                    components.image(MarkdownComponentModel(sourceContent, range.imageNode, typography))
-                } else {
-                    BlockFallbackImage(range.url)
+                CompositionLocalProvider(LocalBlockImageSize provides (imageSizeByLink[range.url] ?: Size.Unspecified)) {
+                    if (sourceContent != null && range.imageNode != null) {
+                        components.image(MarkdownComponentModel(sourceContent, range.imageNode, typography))
+                    } else {
+                        BlockFallbackImage(range.url)
+                    }
                 }
                 cursor = range.end
             }
@@ -303,7 +302,7 @@ private fun BlockFallbackImage(url: String) {
         Image(
             painter = imageData.painter,
             contentDescription = imageData.contentDescription,
-            modifier = imageData.modifier,
+            modifier = imageData.modifierKeepingBlockSize(),
             alignment = imageData.alignment,
             contentScale = imageData.contentScale,
             alpha = imageData.alpha,
