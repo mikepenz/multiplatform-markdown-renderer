@@ -6,12 +6,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import com.mikepenz.markdown.utils.lookupLinkDefinition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.MarkdownFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
@@ -115,22 +118,28 @@ internal class StreamingMarkdownStateImpl(
         get() = linkStateFlow.asStateFlow()
 
     override suspend fun append(chunk: String): StreamingMarkdownState.Snapshot = appendMutex.withLock {
-        content.append(chunk)
-        streamingFile.append(chunk)
+        // Not cancellable, so that the content, the parsed file and the published snapshot can't get out of step.
+        withContext(NonCancellable) {
+            content.append(chunk)
 
-        val stableChildren = streamingFile.stableChildren
-        val unstableTail = streamingFile.unstableTail
-        if (lookupLinks) {
-            val links = lookupLinks(stableChildren, unstableTail)
-            links.forEach { (key, value) -> referenceLinkHandler.store(key, value) }
-            linkStateFlow.value = links
+            // Every append parses the whole unstable tail again, which is slow for e.g. a long list, table or code
+            // block. Keep that off the calling thread, which is the main thread when collecting in a composition.
+            val links = withContext(Dispatchers.Default) {
+                streamingFile.append(chunk)
+                if (lookupLinks) lookupLinks(streamingFile.stableChildren, streamingFile.unstableTail) else null
+            }
+
+            if (links != null) {
+                links.forEach { (key, value) -> referenceLinkHandler.store(key, value) }
+                linkStateFlow.value = links
+            }
+            val nextSnapshot = StreamingMarkdownState.Snapshot(
+                stableAst = streamingFile.stableChildren.toList(),
+                unstableAstTail = streamingFile.unstableTail.toList(),
+            )
+            snapshotStateFlow.value = nextSnapshot
+            snapshotStateFlow.value
         }
-        val nextSnapshot = StreamingMarkdownState.Snapshot(
-            stableAst = stableChildren.toList(),
-            unstableAstTail = unstableTail.toList(),
-        )
-        snapshotStateFlow.value = nextSnapshot
-        snapshotStateFlow.value
     }
 
     private fun lookupLinks(
