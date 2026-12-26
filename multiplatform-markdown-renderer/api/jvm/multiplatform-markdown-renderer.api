@@ -973,6 +973,7 @@ public final class com/mikepenz/markdown/model/StreamingMarkdownState$Snapshot {
 
 public final class com/mikepenz/markdown/model/StreamingMarkdownStateKt {
 	public static final fun collectAsStreamingMarkdownState (Lkotlinx/coroutines/flow/Flow;ZLorg/intellij/markdown/flavours/MarkdownFlavourDescriptor;Lcom/mikepenz/markdown/model/ReferenceLinkHandler;Landroidx/compose/runtime/Composer;II)Lcom/mikepenz/markdown/model/StreamingMarkdownState;
+	public static final fun collectAsStreamingMarkdownState (Lkotlinx/coroutines/flow/Flow;ZLorg/intellij/markdown/flavours/MarkdownFlavourDescriptor;Lcom/mikepenz/markdown/model/ReferenceLinkHandler;ZLandroidx/compose/runtime/Composer;II)Lcom/mikepenz/markdown/model/StreamingMarkdownState;
 	public static final fun rememberStreamingMarkdownState (ZLorg/intellij/markdown/flavours/MarkdownFlavourDescriptor;Lcom/mikepenz/markdown/model/ReferenceLinkHandler;Landroidx/compose/runtime/Composer;II)Lcom/mikepenz/markdown/model/StreamingMarkdownState;
 }
 

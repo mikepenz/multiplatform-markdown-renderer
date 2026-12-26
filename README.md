@@ -597,6 +597,14 @@ val streamingMarkdownState = chunkFlow.collectAsStreamingMarkdownState()
 Markdown(streamingMarkdownState = streamingMarkdownState)
 ```
 
+Each append parses the whole unfinished block again, so streaming one very long list, table or code
+block gets slower as it grows. If your chunks arrive faster than they are parsed, you can have the
+waiting ones appended together. It is off by default, as blocks then show up in larger steps:
+
+```kotlin
+val streamingMarkdownState = chunkFlow.collectAsStreamingMarkdownState(mergePendingChunks = true)
+```
+
 `StreamingMarkdownState.snapshot` exposes the split as a `StateFlow<Snapshot>` with `stableAst` and
 `unstableAstTail`, if you need to observe it. See `StreamingMarkDownPage` in the sample for a
 working example including render statistics.
