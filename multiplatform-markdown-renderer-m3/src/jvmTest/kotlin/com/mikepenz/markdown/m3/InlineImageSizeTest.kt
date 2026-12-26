@@ -2,6 +2,7 @@ package com.mikepenz.markdown.m3
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.appendInlineContent
@@ -22,6 +23,7 @@ import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotator
+import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.model.parseMarkdown
 import com.mikepenz.markdown.utils.MARKDOWN_TAG_IMAGE_URL
 import org.intellij.markdown.MarkdownElementTypes
@@ -49,10 +51,12 @@ class InlineImageSizeTest {
         width: Int,
         height: Int,
         annotator: MarkdownAnnotator = markdownAnnotator(),
+        maxHeight: Int? = null,
     ) = runComposeUiTest {
         setContent {
-            // 400 dp wide, and as high as it needs to be, like an item of a scrolling list.
-            Column(Modifier.width(400.dp).verticalScroll(rememberScrollState())) {
+            // 400 dp wide, and unless a height is given, as high as it needs to be, like an item of a scrolling list.
+            val container = Modifier.width(400.dp)
+            Column(if (maxHeight != null) container.height(maxHeight.dp) else container.verticalScroll(rememberScrollState())) {
                 Markdown(state = parseMarkdown(markdown), imageTransformer = SizedImages, annotator = annotator)
             }
         }
@@ -76,6 +80,36 @@ class InlineImageSizeTest {
     @Test
     fun image_in_a_header_cell_fits_the_column() =
         assertImageSize("| ![i](x/1000x500) | b |\n|---|---|\n| c | d |\n", "x/1000x500", 168, 84)
+
+    // Block promotion off, so that a large image stays inside the text.
+    private val inline = markdownAnnotator(config = markdownAnnotatorConfig(inlineImageAsBlock = false))
+
+    @Test
+    fun small_image_in_a_paragraph_keeps_its_size() = assertImageSize("a ![i](x/24x24) b", "x/24x24", 24, 24)
+
+    @Test
+    fun wide_image_in_a_paragraph_fits_its_width() =
+        assertImageSize("a ![i](x/1000x500) b", "x/1000x500", 400, 200, inline)
+
+    @Test
+    fun tall_image_in_a_paragraph_keeps_its_size_without_a_height_limit() =
+        assertImageSize("a ![i](x/100x800) b", "x/100x800", 100, 800, inline)
+
+    @Test
+    fun tall_image_in_a_paragraph_fits_what_is_left_of_a_limited_height() =
+        assertImageSize("![i](x/100x800)", "x/100x800", 24, 198, inline, maxHeight = 200)
+
+    @Test
+    fun image_in_a_link_paragraph_fits_its_width() =
+        assertImageSize("[link](https://a) ![i](x/1000x500)", "x/1000x500", 400, 200, inline)
+
+    @Test
+    fun wide_image_in_a_list_item_fits_the_item() =
+        assertImageSize("- ![i](x/1000x500)", "x/1000x500", 386, 193, inline)
+
+    @Test
+    fun wide_image_in_a_quote_fits_the_quote() =
+        assertImageSize("> ![i](x/1000x500)", "x/1000x500", 368, 184, inline)
 
     /** An annotator can put an image into a cell that has no image node, so the node tree can't be asked. */
     @Test

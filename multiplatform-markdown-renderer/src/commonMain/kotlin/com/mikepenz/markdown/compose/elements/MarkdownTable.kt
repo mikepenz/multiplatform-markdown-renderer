@@ -22,8 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -231,8 +229,7 @@ fun MarkdownTableBasicText(
 
     val userInlineContent = LocalMarkdownInlineContent.current.inlineContent
 
-    // Only inline images need the size of the cell. Reading parent coordinates during placement makes
-    // Compose place the cell again whenever an ancestor moves, so cells without images skip it.
+    // Only inline images need the size of the cell and the state that goes with it.
     if (!text.hasInlineImages()) {
         MarkdownBasicText(
             text = text,
@@ -271,10 +268,7 @@ fun MarkdownTableBasicText(
 
     MarkdownBasicText(
         text = text,
-        modifier = Modifier.onPlaced { coords ->
-            if (!coords.isAttached) return@onPlaced
-            coords.parentLayoutCoordinates?.also { containerSize.value = it.size.toSize() }
-        },
+        modifier = Modifier.imageContainerSize(limitHeight = false) { containerSize.value = it },
         style = style,
         maxLines = maxLines,
         overflow = overflow,
