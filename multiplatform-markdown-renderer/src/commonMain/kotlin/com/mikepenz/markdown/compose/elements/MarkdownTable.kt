@@ -16,12 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -245,8 +242,9 @@ fun MarkdownTableBasicText(
     val inlineImageWidth = LocalImageWidth.current
     val density = LocalDensity.current
 
-    val containerSize = remember { mutableStateOf(Size.Unspecified) }
-    val imageSizeByLink = remember { mutableStateMapOf<String, Size>() }
+    val imageSizes = rememberImageSizes()
+    val containerSize = imageSizes.container
+    val imageSizeByLink = imageSizes.byLink
     val imageSizeByLinkSnapshot = imageSizeByLink.toPersistentMap()
 
     val resolvedInlineContent = remember(

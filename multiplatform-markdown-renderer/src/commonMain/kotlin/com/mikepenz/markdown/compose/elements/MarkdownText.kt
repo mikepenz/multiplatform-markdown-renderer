@@ -8,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -139,9 +137,6 @@ fun MarkdownText(
         return
     }
 
-    val containerSize = remember { mutableStateOf(Size.Unspecified) }
-    val imageSizeByLink = remember { mutableStateMapOf<String, Size>() }
-
     // Resolved line height in pixels; used to decide whether an image
     // should be inline or promoted to a block element. Resolves `sp`, `em`,
     // and unspecified units without crashing (`toPx()` only supports `sp`).
@@ -153,6 +148,14 @@ fun MarkdownText(
             else -> fontSizePx
         }
     }
+
+    val imageSizes = rememberImageSizes(
+        maxSavedHeight = if (annotatorConfig.inlineImageAsBlock && lineHeightPx > 0f) {
+            lineHeightPx * MarkdownAnnotatorConfig.BLOCK_FALLBACK_LINE_MULTIPLIER
+        } else Float.POSITIVE_INFINITY
+    )
+    val containerSize = imageSizes.container
+    val imageSizeByLink = imageSizes.byLink
 
     val inlineImageAsBlock = annotatorConfig.inlineImageAsBlock
     val imageNodes = remember(node) { collectImageNodes(node) }
