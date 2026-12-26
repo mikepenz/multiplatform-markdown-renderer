@@ -125,6 +125,17 @@ fun String.buildMarkdownAnnotatedString(
     pop()
 }
 
+/** Appends the unescaped text of [node]. Copies straight from [content] unless there is an escape to resolve. */
+private fun AnnotatedString.Builder.appendUnescaped(content: String, node: ASTNode) {
+    for (index in node.startOffset until node.endOffset) {
+        if (content[index] == '\\') {
+            append(node.getUnescapedTextInNode(content))
+            return
+        }
+    }
+    append(content, node.startOffset, node.endOffset)
+}
+
 /** A reference inside an inline link label. Links cannot nest, so it is rendered as written. */
 private val LITERAL_REFERENCE = IElementType("LITERAL_REFERENCE")
 
@@ -357,7 +368,7 @@ fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
                     }
 
                     // Token Types
-                    MarkdownTokenTypes.TEXT -> append(child.getUnescapedTextInNode(content))
+                    MarkdownTokenTypes.TEXT -> appendUnescaped(content, child)
                     MarkdownTokenTypes.EMAIL_AUTOLINK -> if (parentType == MarkdownElementTypes.LINK_TEXT) {
                         append(child.getUnescapedTextInNode(content))
                     } else appendEmailAutoLink(content, child, annotatorSettings)
