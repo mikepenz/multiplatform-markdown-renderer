@@ -290,6 +290,10 @@ private fun BlockFallbackImage(url: String) {
     }
 }
 
+/** Whether [buildImageInlineContent] has anything to build. Annotators can add images to any node, so ask the text. */
+internal fun AnnotatedString.hasInlineImages(): Boolean =
+    getStringAnnotations(0, length).any { it.item.startsWith("${MARKDOWN_TAG_IMAGE_URL}_") }
+
 internal fun buildImageInlineContent(
     content: AnnotatedString,
     node: ASTNode,
