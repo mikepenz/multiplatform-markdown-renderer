@@ -306,9 +306,10 @@ fun AnnotatedString.Builder.buildMarkdownAnnotatedString(
 
                     MarkdownElementTypes.CODE_SPAN -> {
                         pushStyle(annotatorSettings.codeSpanStyle)
-                        append(' ')
+                        // A line must not end between the padding and the code, so no-break spaces are required.
+                        append('\u00A0')
                         buildMarkdownAnnotatedString(content, child.children.innerList(), annotatorSettings)
-                        append(' ')
+                        append('\u00A0')
                         pop()
                     }
 
