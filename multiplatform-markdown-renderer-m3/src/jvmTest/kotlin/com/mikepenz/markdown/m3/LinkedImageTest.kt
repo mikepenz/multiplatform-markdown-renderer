@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -18,7 +19,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.model.ImageData
@@ -153,5 +157,38 @@ class LinkedImageTest {
         }
 
         assertEquals(linkArea("x"), linkArea(SMALL))
+    }
+
+    /** The URL stays in the text, which is what gets copied and read out. */
+    @Test
+    fun textKeepsTheImageUrl() = render("![a]($SMALL) then [word]($ONE)") {
+        onNode(hasText("$SMALL then word")).assertExists()
+    }
+
+    /** The area of a link is clipped to a shape, which a touch can miss and still hit, but a mouse can't. */
+    @Test
+    fun wholeInlineImageIsClickableWithAMouse() = render("[![a]($LARGE)]($ONE)", inlineImageAsBlock = false) { opened ->
+        val image = onAllNodes(isImage, useUnmergedTree = true)[0]
+        listOf(0.02f, 0.5f, 0.98f).forEach { height ->
+            opened.clear()
+            image.performMouseInput { click(Offset(centerX, this.height * height)) }
+            waitForIdle()
+            assertEquals(listOf(ONE), opened, "at $height of the height")
+        }
+    }
+
+    /** A link has a text style of its own, which must not give the hidden URL its width back. */
+    @Test
+    fun theUrlOfALinkedImageTakesNoSpace() {
+        fun wordArea(imageUrl: String): Rect {
+            lateinit var area: Rect
+            render("[![a]($imageUrl)]($ONE) then [word]($TWO)") {
+                val links = onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes()
+                area = links.last().boundsInRoot
+            }
+            return area
+        }
+
+        assertEquals(wordArea("x"), wordArea(SMALL))
     }
 }

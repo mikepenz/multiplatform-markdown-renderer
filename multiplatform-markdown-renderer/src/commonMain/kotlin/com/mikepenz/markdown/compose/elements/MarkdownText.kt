@@ -155,8 +155,8 @@ fun MarkdownText(
     val imageSizeByLink = imageSizes.byLink
 
     val inlineImageAsBlock = annotatorConfig.inlineImageAsBlock
-    // From here on the text is `rendered`: images take one character, and have an id per link.
-    val rendered = remember(content) { content.withOneCharacterImages().keyImagesByLink() }
+    // From here on the text is `keyed`, in which images that differ only in their link have their own id.
+    val keyed = remember(content) { content.keyImagesByLink() }
     val imageNodes = remember(node) { collectImageNodes(node) }
     // Wrap the build in derivedStateOf so chatty image-size updates from
     // imageSizeByLink only invalidate downstream when the resolved content
@@ -164,7 +164,7 @@ fun MarkdownText(
     val resolved by remember(
         node,
         inlineContent.inlineContent,
-        rendered,
+        keyed,
         transformer,
         inlineImageWidth,
         lineHeightPx,
@@ -178,7 +178,7 @@ fun MarkdownText(
             // invalidate the derived state.
             val blocks = mutableListOf<BlockImageRange>()
             val map = inlineContent.inlineContent + buildImageInlineContent(
-                content = rendered,
+                content = keyed,
                 node = node,
                 transformer = transformer,
                 density = density,
@@ -216,10 +216,10 @@ fun MarkdownText(
     if (blockImageRanges.isEmpty()) {
         if (content.hasLinks()) {
             Box(modifier = containerModifier(modifier)) {
-                textSegment(rendered, Modifier)
+                textSegment(keyed, Modifier)
             }
         } else {
-            textSegment(rendered, modifier.sizeForImages())
+            textSegment(keyed, modifier.sizeForImages())
         }
     } else {
         val components = LocalMarkdownComponents.current
@@ -228,10 +228,10 @@ fun MarkdownText(
             var cursor = 0
             blockImageRanges.forEach { range ->
                 if (range.start > cursor) {
-                    textSegment(rendered.subSequence(cursor, range.start), Modifier)
+                    textSegment(keyed.subSequence(cursor, range.start), Modifier)
                 }
                 CompositionLocalProvider(LocalBlockImageSize provides (imageSizeByLink[range.url] ?: Size.Unspecified)) {
-                    LinkedBlockImage(rendered.linkAt(range.start, range.end)) {
+                    LinkedBlockImage(keyed.linkAt(range.start, range.end)) {
                         if (sourceContent != null && range.imageNode != null) {
                             components.image(MarkdownComponentModel(sourceContent, range.imageNode, typography))
                         } else {
@@ -241,8 +241,8 @@ fun MarkdownText(
                 }
                 cursor = range.end
             }
-            if (cursor < rendered.length) {
-                textSegment(rendered.subSequence(cursor, rendered.length), Modifier)
+            if (cursor < keyed.length) {
+                textSegment(keyed.subSequence(cursor, keyed.length), Modifier)
             }
         }
     }
@@ -262,12 +262,13 @@ private fun MarkdownTextSegment(
     animations: MarkdownAnimations,
     onTextLayout: ((TextLayoutResult, Color?) -> Unit)?,
 ) {
+    val shown = remember(segment) { segment.withOneCharacterPlaceholders() }
     // Apply ExtendedSpans per-segment so the (0..0) marker the extender
     // adds is preserved in each rendered slice and `drawBehind` aligns
     // with the segment's own text layout.
     val extended = if (extendedSpans != null) {
-        remember(segment) { extendedSpans.extend(segment) }
-    } else segment
+        remember(shown) { extendedSpans.extend(shown) }
+    } else shown
     val segmentDrawModifier = if (extendedSpans != null) {
         modifier.drawBehind(extendedSpans)
     } else modifier
@@ -388,6 +389,7 @@ internal fun buildImageInlineContent(
                 placeholderVerticalAlign = config.verticalAlign
             )
         ) {
+            // The argument can be just the first character of the URL, so the URL is taken from the id.
             LinkedInlineImage(link) {
                 // Render the image and observe its intrinsic size
                 MarkdownInlineImageWithSize(

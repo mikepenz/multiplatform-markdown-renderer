@@ -1,31 +1,36 @@
 package com.mikepenz.markdown.compose.elements
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.StringAnnotation
+import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.utils.MARKDOWN_TAG_IMAGE_URL
 
 /**
- * Replaces the URL which stands in for each inline image by a single object replacement character.
- *
- * Outside of Android, the text layout counts a placeholder as one character, whatever the length of the text it
- * replaces. Everything behind it is then looked up at the wrong offset, such as the area of a link or the
- * background of a code span. Only the URL is replaced, so an alternate text which a custom annotator chose is kept.
+ * Whether the text layout counts a placeholder as one character, however many it replaces. Everything behind a
+ * longer one is then looked up at the wrong offset, such as the area of a link.
  */
-internal fun AnnotatedString.withOneCharacterImages(): AnnotatedString {
-    val urls = getStringAnnotations(0, length)
-        .filter { it.end - it.start > 1 && it.item == "${MARKDOWN_TAG_IMAGE_URL}_${text.substring(it.start, it.end)}" }
-        .sortedBy { it.start }
-    if (urls.isEmpty()) return this
+internal expect val placeholderCountsAsOneCharacter: Boolean
 
-    val shortened = StringBuilder(text)
-    urls.asReversed().forEach { shortened.setRange(it.start, it.end, "\uFFFC") }
+private val NoWidth = SpanStyle(fontSize = 0.sp, letterSpacing = 0.sp)
 
-    // An offset moves back by what was removed in front of it.
-    fun moved(offset: Int): Int = offset - urls.sumOf { offset.coerceIn(it.start + 1, it.end) - it.start - 1 }
-
-    val annotations = mutableListOf<AnnotatedString.Range<out AnnotatedString.Annotation>>()
-    mapAnnotations {
-        annotations += AnnotatedString.Range(it.item, moved(it.start), moved(it.end), it.tag)
-        it
+/**
+ * Lets the placeholder of an inline image replace only the first character of its alternate text, and gives the
+ * other characters no width. The text itself stays as it is, so copying and screen readers still get the URL.
+ *
+ * Only needed where [placeholderCountsAsOneCharacter].
+ */
+internal fun AnnotatedString.withOneCharacterPlaceholders(): AnnotatedString {
+    if (!placeholderCountsAsOneCharacter || getStringAnnotations(0, length).none { it.item.startsWith("${MARKDOWN_TAG_IMAGE_URL}_") }) return this
+    return flatMapAnnotations { range ->
+        val isImage = (range.item as? StringAnnotation)?.value?.startsWith("${MARKDOWN_TAG_IMAGE_URL}_") == true
+        if (!isImage || range.end - range.start <= 1) {
+            listOf(range)
+        } else {
+            listOf(
+                AnnotatedString.Range(range.item, range.start, range.start + 1, range.tag),
+                AnnotatedString.Range(NoWidth, range.start + 1, range.end),
+            )
+        }
     }
-    return AnnotatedString(shortened.toString(), annotations)
 }
