@@ -155,8 +155,8 @@ fun MarkdownText(
     val imageSizeByLink = imageSizes.byLink
 
     val inlineImageAsBlock = annotatorConfig.inlineImageAsBlock
-    // From here on the text is `keyed`, in which images that differ only in their link have their own id.
-    val keyed = remember(content) { content.keyImagesByLink() }
+    // From here on the text is `rendered`: images take one character, and have an id per link.
+    val rendered = remember(content) { content.withOneCharacterImages().keyImagesByLink() }
     val imageNodes = remember(node) { collectImageNodes(node) }
     // Wrap the build in derivedStateOf so chatty image-size updates from
     // imageSizeByLink only invalidate downstream when the resolved content
@@ -164,7 +164,7 @@ fun MarkdownText(
     val resolved by remember(
         node,
         inlineContent.inlineContent,
-        keyed,
+        rendered,
         transformer,
         inlineImageWidth,
         lineHeightPx,
@@ -178,7 +178,7 @@ fun MarkdownText(
             // invalidate the derived state.
             val blocks = mutableListOf<BlockImageRange>()
             val map = inlineContent.inlineContent + buildImageInlineContent(
-                content = keyed,
+                content = rendered,
                 node = node,
                 transformer = transformer,
                 density = density,
@@ -216,10 +216,10 @@ fun MarkdownText(
     if (blockImageRanges.isEmpty()) {
         if (content.hasLinks()) {
             Box(modifier = containerModifier(modifier)) {
-                textSegment(keyed, Modifier)
+                textSegment(rendered, Modifier)
             }
         } else {
-            textSegment(keyed, modifier.sizeForImages())
+            textSegment(rendered, modifier.sizeForImages())
         }
     } else {
         val components = LocalMarkdownComponents.current
@@ -228,10 +228,10 @@ fun MarkdownText(
             var cursor = 0
             blockImageRanges.forEach { range ->
                 if (range.start > cursor) {
-                    textSegment(keyed.subSequence(cursor, range.start), Modifier)
+                    textSegment(rendered.subSequence(cursor, range.start), Modifier)
                 }
                 CompositionLocalProvider(LocalBlockImageSize provides (imageSizeByLink[range.url] ?: Size.Unspecified)) {
-                    LinkedBlockImage(keyed.linkAt(range.start, range.end)) {
+                    LinkedBlockImage(rendered.linkAt(range.start, range.end)) {
                         if (sourceContent != null && range.imageNode != null) {
                             components.image(MarkdownComponentModel(sourceContent, range.imageNode, typography))
                         } else {
@@ -241,8 +241,8 @@ fun MarkdownText(
                 }
                 cursor = range.end
             }
-            if (cursor < keyed.length) {
-                textSegment(keyed.subSequence(cursor, keyed.length), Modifier)
+            if (cursor < rendered.length) {
+                textSegment(rendered.subSequence(cursor, rendered.length), Modifier)
             }
         }
     }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
@@ -128,5 +129,29 @@ class LinkedImageTest {
     @Test
     fun inlineImageAddsNoSecondTarget() = render("text [![a]($SMALL)]($ONE) text") {
         onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun textLinksBetweenInlineImages() = render("**bold** ![a]($SMALL) [first]($ONE) ![a]($SMALL) [second]($TWO)") { opened ->
+        val links = onAllNodes(hasClickAction(), useUnmergedTree = true)
+        links.assertCountEquals(2)
+        links[0].performClick()
+        links[1].performClick()
+        waitForIdle()
+        assertEquals(listOf(ONE, TWO), opened)
+    }
+
+    /** A click area which is looked up at the wrong offset lands on other text. */
+    @Test
+    fun linkAreaDoesNotDependOnTheImageUrl() {
+        fun linkArea(imageUrl: String): Rect {
+            lateinit var area: Rect
+            render("![a]($imageUrl) then [word]($ONE) and a long tail of further text") {
+                area = onNode(hasClickAction(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            }
+            return area
+        }
+
+        assertEquals(linkArea("x"), linkArea(SMALL))
     }
 }
