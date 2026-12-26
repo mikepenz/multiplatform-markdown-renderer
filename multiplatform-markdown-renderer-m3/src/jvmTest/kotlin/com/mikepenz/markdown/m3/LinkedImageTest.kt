@@ -1,0 +1,132 @@
+package com.mikepenz.markdown.m3
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import com.mikepenz.markdown.model.ImageData
+import com.mikepenz.markdown.model.ImageTransformer
+import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.markdownAnnotator
+import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.model.parseMarkdown
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+private class FixedPainter(override val intrinsicSize: Size) : Painter() {
+    override fun DrawScope.onDraw() = Unit
+}
+
+/** Images whose URL contains `large` are tall enough to be shown as blocks, the others stay inside the text. */
+private object FixedImages : ImageTransformer {
+    @Composable
+    override fun transform(link: String) =
+        ImageData(remember(link) { FixedPainter(if ("large" in link) Size(100f, 100f) else Size(12f, 12f)) }, contentDescription = link)
+
+    @Composable
+    override fun intrinsicSize(painter: Painter): Size = painter.intrinsicSize
+}
+
+private const val LARGE = "https://example.com/images/large.png"
+private const val SMALL = "https://example.com/images/small.png"
+private const val ONE = "https://example.com/one"
+private const val TWO = "https://example.com/two"
+
+/** A click on an image inside a link must open the link of that image (#635). */
+@OptIn(ExperimentalTestApi::class)
+class LinkedImageTest {
+    private val isImage = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
+
+    private fun render(document: String, inlineImageAsBlock: Boolean = true, check: ComposeUiTest.(opened: MutableList<String>) -> Unit) =
+        runComposeUiTest {
+            val opened = mutableListOf<String>()
+            val parsed = parseMarkdown(document) as State.Success
+            setContent {
+                CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
+                    override fun openUri(uri: String) {
+                        opened += uri
+                    }
+                }) {
+                    Markdown(
+                        state = parsed,
+                        imageTransformer = FixedImages,
+                        annotator = markdownAnnotator(config = markdownAnnotatorConfig(inlineImageAsBlock = inlineImageAsBlock)),
+                        modifier = Modifier.width(400.dp),
+                    )
+                }
+            }
+            waitForIdle()
+            check(opened)
+        }
+
+    /** Clicks every image in order. `null` is an image which opens nothing. */
+    private fun assertImagesOpen(document: String, vararg links: String?, inlineImageAsBlock: Boolean = true) =
+        render(document, inlineImageAsBlock) { opened ->
+            val images = onAllNodes(isImage, useUnmergedTree = true)
+            images.assertCountEquals(links.size)
+            links.forEachIndexed { index, link ->
+                opened.clear()
+                images[index].performClick()
+                waitForIdle()
+                assertEquals(listOfNotNull(link), opened, "image $index")
+            }
+        }
+
+    @Test
+    fun blockImage() = assertImagesOpen("[![a]($LARGE)]($ONE)", ONE)
+
+    @Test
+    fun blockImageByReference() = assertImagesOpen("[![a][i]][l]\n\n[i]: $LARGE\n[l]: $ONE", ONE)
+
+    @Test
+    fun blockImageBetweenTextOfTheLink() = assertImagesOpen("[before ![a]($LARGE) after]($ONE)", ONE)
+
+    @Test
+    fun blockImageInATable() = assertImagesOpen("| a |\n|---|\n| [![a]($LARGE)]($ONE) |", ONE)
+
+    @Test
+    fun sameBlockImageWithDifferentLinks() =
+        assertImagesOpen("[![a]($LARGE)]($ONE) [![a]($LARGE)]($TWO) ![a]($LARGE)", ONE, TWO, null)
+
+    @Test
+    fun inlineImageAlone() = assertImagesOpen("[![a]($SMALL)]($ONE)", ONE)
+
+    @Test
+    fun largeImageKeptInline() = assertImagesOpen("[![a]($LARGE)]($ONE)", ONE, inlineImageAsBlock = false)
+
+    @Test
+    fun sameInlineImageWithDifferentLinks() =
+        assertImagesOpen("[![a]($SMALL)]($ONE) [![a]($SMALL)]($TWO) ![a]($SMALL)", ONE, TWO, null)
+
+    @Test
+    fun sameInlineImageTouchingEachOther() = assertImagesOpen("![a]($SMALL)[![a]($SMALL)]($ONE)[![a]($SMALL)]($TWO)", null, ONE, TWO)
+
+    @Test
+    fun rowOfImagesAfterATextLink() =
+        assertImagesOpen("[word]($ONE) [![a]($SMALL)]($TWO) [![a]($SMALL)]($ONE) [![a]($SMALL)]($TWO) [![a]($SMALL)]($ONE)", TWO, ONE, TWO, ONE)
+
+    @Test
+    fun imageAfterATextLink() = assertImagesOpen("[word]($ONE)![a]($SMALL) text", null)
+
+    /** The text link is the target of a keyboard or screen reader, the image must not add another one. */
+    @Test
+    fun inlineImageAddsNoSecondTarget() = render("text [![a]($SMALL)]($ONE) text") {
+        onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
+    }
+}

@@ -155,6 +155,8 @@ fun MarkdownText(
     val imageSizeByLink = imageSizes.byLink
 
     val inlineImageAsBlock = annotatorConfig.inlineImageAsBlock
+    // From here on the text is `keyed`, in which images that differ only in their link have their own id.
+    val keyed = remember(content) { content.keyImagesByLink() }
     val imageNodes = remember(node) { collectImageNodes(node) }
     // Wrap the build in derivedStateOf so chatty image-size updates from
     // imageSizeByLink only invalidate downstream when the resolved content
@@ -162,7 +164,7 @@ fun MarkdownText(
     val resolved by remember(
         node,
         inlineContent.inlineContent,
-        content,
+        keyed,
         transformer,
         inlineImageWidth,
         lineHeightPx,
@@ -176,7 +178,7 @@ fun MarkdownText(
             // invalidate the derived state.
             val blocks = mutableListOf<BlockImageRange>()
             val map = inlineContent.inlineContent + buildImageInlineContent(
-                content = content,
+                content = keyed,
                 node = node,
                 transformer = transformer,
                 density = density,
@@ -214,10 +216,10 @@ fun MarkdownText(
     if (blockImageRanges.isEmpty()) {
         if (content.hasLinks()) {
             Box(modifier = containerModifier(modifier)) {
-                textSegment(content, Modifier)
+                textSegment(keyed, Modifier)
             }
         } else {
-            textSegment(content, modifier.sizeForImages())
+            textSegment(keyed, modifier.sizeForImages())
         }
     } else {
         val components = LocalMarkdownComponents.current
@@ -226,19 +228,21 @@ fun MarkdownText(
             var cursor = 0
             blockImageRanges.forEach { range ->
                 if (range.start > cursor) {
-                    textSegment(content.subSequence(cursor, range.start), Modifier)
+                    textSegment(keyed.subSequence(cursor, range.start), Modifier)
                 }
                 CompositionLocalProvider(LocalBlockImageSize provides (imageSizeByLink[range.url] ?: Size.Unspecified)) {
-                    if (sourceContent != null && range.imageNode != null) {
-                        components.image(MarkdownComponentModel(sourceContent, range.imageNode, typography))
-                    } else {
-                        BlockFallbackImage(range.url)
+                    LinkedBlockImage(keyed.linkAt(range.start, range.end)) {
+                        if (sourceContent != null && range.imageNode != null) {
+                            components.image(MarkdownComponentModel(sourceContent, range.imageNode, typography))
+                        } else {
+                            BlockFallbackImage(range.url)
+                        }
                     }
                 }
                 cursor = range.end
             }
-            if (cursor < content.length) {
-                textSegment(content.subSequence(cursor, content.length), Modifier)
+            if (cursor < keyed.length) {
+                textSegment(keyed.subSequence(cursor, keyed.length), Modifier)
             }
         }
     }
@@ -345,7 +349,7 @@ internal fun buildImageInlineContent(
     }
 
     annotations.forEachIndexed { index, annotation ->
-        val url = annotation.item.removePrefix("${MARKDOWN_TAG_IMAGE_URL}_")
+        val url = imageUrlOfId(annotation.item)
         if (shouldPromote(url)) {
             onBlockImage?.invoke(
                 BlockImageRange(
@@ -359,8 +363,8 @@ internal fun buildImageInlineContent(
     }
 
     val byTag = annotations.groupBy { it.item }
-    return byTag.mapNotNull { (tag, _) ->
-        val url = tag.removePrefix("${MARKDOWN_TAG_IMAGE_URL}_")
+    return byTag.mapNotNull { (tag, occurrences) ->
+        val url = imageUrlOfId(tag)
         if (shouldPromote(url)) return@mapNotNull null
 
         val imageSize = imageSizeByLink[url] ?: defaultImageSize
@@ -373,6 +377,9 @@ internal fun buildImageInlineContent(
             imageSizeChanged,
         )
 
+        // All occurrences of an id have the same link, see `keyImagesByLink`.
+        val link = content.linkAt(occurrences.first().start, occurrences.first().end)
+
         // Config size is in DP, convert to SP for Placeholder TextUnit
         tag to InlineTextContent(
             Placeholder(
@@ -380,18 +387,20 @@ internal fun buildImageInlineContent(
                 height = with(density) { config.size.height.dp.toSp() },
                 placeholderVerticalAlign = config.verticalAlign
             )
-        ) { link ->
-            // Render the image and observe its intrinsic size
-            MarkdownInlineImageWithSize(
-                link = link,
-                node = node,
-                transformer = transformer,
-                density = density,
-                onSizeDetected = { detectedSize ->
-                    // Update size cache when image loads
-                    imageSizeChanged?.invoke(url, detectedSize)
-                }
-            )
+        ) {
+            LinkedInlineImage(link) {
+                // Render the image and observe its intrinsic size
+                MarkdownInlineImageWithSize(
+                    link = url,
+                    node = node,
+                    transformer = transformer,
+                    density = density,
+                    onSizeDetected = { detectedSize ->
+                        // Update size cache when image loads
+                        imageSizeChanged?.invoke(url, detectedSize)
+                    }
+                )
+            }
         }
     }.toMap()
 }
