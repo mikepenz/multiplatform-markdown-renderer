@@ -268,6 +268,7 @@ private fun MarkdownTextSegment(
     val extended = if (extendedSpans != null) {
         remember(segment) { extendedSpans.extend(segment) }
     } else segment
+    val shown = remember(extended) { extended.withOneCharacterPlaceholders() }
     val segmentDrawModifier = if (extendedSpans != null) {
         modifier.drawBehind(extendedSpans)
     } else modifier
@@ -279,7 +280,7 @@ private fun MarkdownTextSegment(
         segmentDrawModifier
     }
     MarkdownBasicText(
-        text = extended,
+        text = shown,
         modifier = finalModifier.let { animations.animateTextSize(it) },
         style = style,
         inlineContent = inlineContent,
@@ -388,6 +389,7 @@ internal fun buildImageInlineContent(
                 placeholderVerticalAlign = config.verticalAlign
             )
         ) {
+            // The argument can be just the first character of the URL, so the URL is taken from the id.
             LinkedInlineImage(link) {
                 // Render the image and observe its intrinsic size
                 MarkdownInlineImageWithSize(
