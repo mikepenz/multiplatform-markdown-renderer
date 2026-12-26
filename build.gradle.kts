@@ -1,3 +1,14 @@
+buildscript {
+    dependencies {
+        constraints {
+            // AGP 9.5.3 pulls in bcprov 1.80.2 (GHSA-9pwp-9qqc-pr26); raise it until AGP ships a fixed version.
+            classpath("org.bouncycastle:bcprov-jdk18on:1.86") {
+                because("GHSA-9pwp-9qqc-pr26: 1.80.2 (via AGP's sdk-common -> bcpkix) has a critical known problem")
+            }
+        }
+    }
+}
+
 plugins {
     alias(baseLibs.plugins.conventionPlugin)
 
