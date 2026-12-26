@@ -132,4 +132,14 @@ class LinkedImageTest {
         waitForIdle()
         assertEquals(listOf(ONE), opened)
     }
+
+    @Test
+    fun textLinksBetweenInlineImages() = render("**bold** ![a]($SMALL) [first]($ONE) ![a]($SMALL) [second]($TWO)") { opened ->
+        val links = onAllNodes(hasClickAction(), useUnmergedTree = true)
+        links.assertCountEquals(2)
+        links[0].performClick()
+        links[1].performClick()
+        waitForIdle()
+        assertEquals(listOf(ONE, TWO), opened)
+    }
 }
