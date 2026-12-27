@@ -1,5 +1,5 @@
 [versions]
-androidx-activityCompose = "1.13.0"
+androidx-activityCompose = "1.13.1"
 androidx-compose-ui-test = "1.13.1"
 androidx-test-runner = "1.7.0"
 androidx-test-extJunit = "1.3.0"
