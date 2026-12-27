@@ -2,30 +2,99 @@
 
 #### Unreleased
 
-- **New Feature**: `LazyMarkdownSuccess` (parsed and streaming) accepts a `lazyListState` to set the
-  initial scroll position or scroll programmatically. Item indices count every top-level Markdown
-  node, including line breaks.
-- **New Feature**: `MarkdownTable` accepts a `columnWidth` to size each column on its own
-  (`MarkdownTableColumnWidth.Fixed`, `Content` or `Fit`). Without it tables look as before.
-
 #### Version 0.47.0
 
-- **Dependency Upgrade**: Kotlin 2.4.10 → 2.5.0, Compose Multiplatform 1.12.0 → 1.13, and
-  `com.mikepenz:version-catalog` 0.20.0 → 0.25.1 (with transitive tooling bumps)
-- **Breaking Change**: KLIB based targets (JS, Wasm, iOS, macOS) are always written with the ABI
-  version of the compiler used (Kotlin 2.5.0). Kotlin Multiplatform consumers with those targets
-  need Kotlin 2.5.0 or newer. JVM / Android artifacts and Kotlin metadata still target Kotlin 2.2
-  and stay consumable by older versions.
-- **Build**: Binary compatibility validation moved to Kotlin's built-in ABI validation. Use
+All changes since `0.46.0`. Entries marked **(after rc01)** are not part of `0.47.0-rc01`.
+
+##### Breaking changes
+
+- **minSdk** is raised from 21 to 24 for all Android artifacts, as required by Compose Multiplatform
+  1.13.
+- **KLIB based targets** (JS, Wasm, iOS, macOS) need Kotlin 2.5.0 or newer, as KLIBs are always
+  written with the ABI version of the compiler used. JVM / Android artifacts and Kotlin metadata
+  still target Kotlin 2.2 and stay consumable by older versions.
+
+##### Behavior changes
+
+No code change is required to compile, but what is rendered or how it behaves differs.
+
+- **Lists and screen readers**: a list item and its marker are one stop. Lists expose their
+  collection info, and task items the checkbox role (#668).
+- **Code spans (after rc01)** are padded with no-break spaces (`U+00A0`) instead of spaces, so a
+  line no longer breaks between the padding and the code (#689). Tests or code which compare the
+  built or copied text with normal spaces need to be updated.
+- **Images inside links (after rc01)** open the link when tapped or clicked (#635).
+- **Images in list items and block quotes (after rc01)** fit the item or quote. They were stuck at
+  the size of the 200dp placeholder before (#688).
+- **Custom annotators (after rc01)**: a reference written inside the label of an inline link, such as
+  `[a [b] c](url)`, is rendered as written (#684). Its node no longer has the type
+  `SHORT_REFERENCE_LINK` / `FULL_REFERENCE_LINK`.
+- **Streaming (after rc01)**: `StreamingMarkdownState.append` parses on `Dispatchers.Default` instead
+  of the calling thread, and an append which has started completes even if it is cancelled. In tests,
+  advancing a virtual time dispatcher no longer waits for the parsing.
+- **Highlighted code (after rc01)** is highlighted again when the theme or language changes. A
+  `Highlights.Builder` you pass in is no longer modified.
+
+##### New features (after rc01)
+
+- **Table column widths**: `MarkdownTable` accepts a `columnWidth` to size each column on its own with
+  `MarkdownTableColumnWidth.Fixed`, `Content` or `Fit` (#705). Without it tables look as before. See
+  [Column widths](README.md#column-widths).
+- **Lazy list state**: both `LazyMarkdownSuccess` functions (parsed and streaming) accept a
+  `lazyListState` to set the initial scroll position or to scroll (#690). Item indices count every
+  top-level Markdown node, including line breaks.
+- **Merging streamed chunks**: `collectAsStreamingMarkdownState(mergePendingChunks = true)` appends
+  chunks which arrive during a parse together. It is off by default.
+
+The previous `MarkdownTable` and `LazyMarkdownSuccess` signatures are kept, so compiled code keeps
+working. Code which passes `headerBlock` or `rowBlock` to `MarkdownTable` by position has to name
+them, as `columnWidth` comes before them.
+
+##### Bug fixes (after rc01)
+
+- Text, links and span backgrounds behind an inline image are placed correctly on non-Android
+  targets.
+- Block images keep their place and size after navigating back (#666).
+- Brackets in the text of an inline link are preserved (#684).
+
+##### Performance (after rc01)
+
+- Scrolling no longer lays out text and table cells with inline images again on every frame (#688).
+- Highlighted code is cached, and inline image sizes are kept while scrolling.
+- Streaming keeps the composition of a block once it is complete.
+- Less composition and text building work, for example when the `modifier` of `Markdown` changes.
+
+##### Dependencies
+
+- Kotlin 2.4.21 → 2.5.0
+- Compose Multiplatform 1.12.1 → 1.13.0, androidx Compose 1.12.1 → 1.13.1
+- JetBrains `markdown` 0.7.17 → 0.7.18
+- Coil 3.6.3 → 3.7.0 **(after rc01)**
+- Highlights 1.1.0 → 1.2.0
+- Build only: `com.mikepenz:version-catalog` 0.22.0 → 0.25.1, Android Gradle Plugin 9.4.1 → 9.5.3,
+  Gradle wrapper 9.8.1 → 9.9.4
+
+##### For contributors
+
+- Binary compatibility validation moved to Kotlin's built-in ABI validation. Use
   `./gradlew checkKotlinAbi` / `./gradlew updateKotlinAbi` instead of `apiCheck` / `apiDump`.
-- **Breaking Change**: minSdk raised from 21 to 24 for all Android artifacts, as required by
-  Compose Multiplatform 1.13
+
+#### Version 0.46.0
+
+- **Dependency Upgrade**: Kotlin 2.4.10 → 2.4.21
+- **Dependency Upgrade**: Compose Multiplatform 1.12.0 → 1.12.1, androidx Compose 1.12.0 → 1.12.1
+- **Dependency Upgrade**: JetBrains `markdown` 0.7.9 → 0.7.17
+- **Dependency Upgrade**: Coil 3.6.0 → 3.6.3
+- **Dependency Upgrade**: `com.mikepenz:version-catalog` 0.20.0 → 0.22.0
 - **New Feature**: GFM `==highlight==` spans render with theme-aware foreground and background
   colors, including nested inline formatting. Configure `highlightText` and `highlightBackground`
   through `markdownColor(...)` (M2 + M3), or override `highlightSpanStyle` in
   `annotatorSettings(...)`.
 - **Bug Fix**: Preserve literal equals signs parsed as `GFMTokenTypes.EQUALS` by JetBrains Markdown
   0.7.15 and later.
+- **Bug Fix**: No more crash when placement runs on detached layout coordinates (#639).
+- **Bug Fix**: Android apps with a minSdk below 24 get the Compose runtime dependencies which
+  desugaring needs.
 - **Breaking Change**: Custom `MarkdownColors` implementations must provide `highlightText` and
   `highlightBackground`. Custom `AnnotatorSettings` implementations must provide
   `highlightSpanStyle`.
