@@ -16,6 +16,10 @@ object EntityConverter {
         processEntities: Boolean,
         processEscapes: Boolean,
     ): String {
+        // Without entity processing every match is replaced by itself, apart from backslash escapes. This runs for
+        // every text token, so skip the regex when there is nothing it could change.
+        if (!processEntities && (!processEscapes || text.indexOf('\\') < 0)) return text.toString()
+
         val regex = if (processEscapes) REGEX_ESCAPES else REGEX
         return regex.replace(text) { match ->
             val g = match.groups
