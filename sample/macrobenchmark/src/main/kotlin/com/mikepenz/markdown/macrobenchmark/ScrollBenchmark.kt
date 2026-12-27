@@ -16,7 +16,8 @@ import org.junit.runner.RunWith
 /**
  * Scrolls a `LazyColumn` whose first item is a large Markdown document.
  *
- * Instrumentation arguments: `target` is the application id of the app under test, `iterations` the runs per test.
+ * Instrumentation arguments: `target` is the application id of the app under test, `iterations` the runs per test,
+ * `columns` how table columns are sized (`default`, `fixed`, `content` or `fit`).
  */
 @OptIn(ExperimentalMetricApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -73,7 +74,8 @@ class ScrollBenchmark {
         setupBlock = {
             killProcess()
             startActivityAndWait(
-                Intent().setClassName(target, "$APP.MainActivity").putExtra("content", content).putExtra("index", index),
+                Intent().setClassName(target, "$APP.MainActivity").putExtra("content", content).putExtra("index", index)
+                    .putExtra("columns", args.getString("columns") ?: "default"),
             )
             device.waitForIdle()
         },

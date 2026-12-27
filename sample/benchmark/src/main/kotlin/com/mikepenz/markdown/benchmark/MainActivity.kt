@@ -19,13 +19,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownTable
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.model.MarkdownTableColumnWidth
 import com.mikepenz.markdown.model.parseMarkdown
 
 /**
  * One large Markdown document as the first item of a `LazyColumn`, followed by filler items: a post above its comments.
  *
- * Intent extras: `content` picks `assets/<content>.md` (`tables`, `text` or `images`), `index` the list item to start at.
+ * Intent extras: `content` picks `assets/<content>.md` (`tables`, `text` or `images`), `index` the list item to start at,
+ * `columns` how table columns are sized (`default`, `fixed`, `content` or `fit`).
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,6 +37,13 @@ class MainActivity : ComponentActivity() {
         val content = intent.getStringExtra("content") ?: "tables"
         val body = assets.open("$content.md").bufferedReader().use { it.readText() }
         val index = intent.getIntExtra("index", 0)
+        val columnWidth: ((Int) -> MarkdownTableColumnWidth)? = when (intent.getStringExtra("columns")) {
+            // As wide as the default columns, so both lay out the same.
+            "fixed" -> { _ -> MarkdownTableColumnWidth.Fixed(160.dp) }
+            "content" -> { _ -> MarkdownTableColumnWidth.Content() }
+            "fit" -> { _ -> MarkdownTableColumnWidth.Fit() }
+            else -> null
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -44,6 +55,11 @@ class MainActivity : ComponentActivity() {
                             Markdown(
                                 state = parsed,
                                 imageTransformer = BenchmarkImageTransformer,
+                                components = markdownComponents(
+                                    table = {
+                                        MarkdownTable(it.content, it.node, it.typography.table, columnWidth = columnWidth)
+                                    },
+                                ),
                                 modifier = Modifier.padding(12.dp),
                             )
                         }
