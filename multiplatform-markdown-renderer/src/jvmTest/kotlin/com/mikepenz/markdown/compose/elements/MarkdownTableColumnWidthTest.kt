@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.test.ComposeUiTest
@@ -152,6 +153,45 @@ class MarkdownTableColumnWidthTest {
         waitForIdle()
 
         assertEquals(before + 100.dp, left("end"))
+        // The header did not change itself, but has to move along.
+        assertEquals(left("end"), left("B"))
+    }
+
+    @Test
+    fun rowsAreMeasuredOncePerLayout() = runComposeUiTest {
+        var measured = 0
+        val width = mutableStateOf(400.dp)
+        setContent {
+            Box(Modifier.width(width.value)) {
+                Markdown(
+                    table, colors, typography,
+                    components = markdownComponents(
+                        table = {
+                            MarkdownTable(
+                                it.content, it.node, it.typography.table,
+                                columnWidth = { Fit() },
+                                rowBlock = { content, row, tableWidth, style ->
+                                    val counting = Modifier.layout { measurable, constraints ->
+                                        // Intrinsic queries run this block as well, but without a width.
+                                        if (constraints.hasBoundedWidth) measured++
+                                        val placeable = measurable.measure(constraints)
+                                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                                    }
+                                    Box(counting) { MarkdownTableRow(content, row, tableWidth, style) }
+                                },
+                            )
+                        },
+                    ),
+                    immediate = true,
+                )
+            }
+        }
+        waitForIdle()
+        assertEquals(1, measured)
+
+        width.value = 300.dp
+        waitForIdle()
+        assertEquals(2, measured)
     }
 
     @Test

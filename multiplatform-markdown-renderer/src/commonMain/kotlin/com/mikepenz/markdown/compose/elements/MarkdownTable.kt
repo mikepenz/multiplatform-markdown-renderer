@@ -173,7 +173,7 @@ fun MarkdownTable(
             }
     ) {
         val specs = columnWidth?.let { List(columnsCount, it) }
-        val columns = remember(specs, node) { specs?.let(::TableColumns) }
+        val columns = remember(specs) { specs?.let(::TableColumns) }
         val scrollable = columns == null && maxWidth <= tableWidth
         val rowWidth = when {
             scrollable -> with(LocalDensity.current) { tableWidth.roundToPx() }

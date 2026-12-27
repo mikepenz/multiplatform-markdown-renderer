@@ -1,8 +1,6 @@
 package com.mikepenz.markdown.compose.elements
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -22,7 +20,9 @@ import com.mikepenz.markdown.model.MarkdownTableColumnWidth
 private const val MAX_COLUMN_WIDTH_PX = 30_000
 
 /** A [MarkdownTableColumnWidth] in pixels. */
-internal data class ColumnSizing(val min: Int, val max: Int, val shrinks: Boolean)
+internal data class ColumnSizing(val min: Int, val max: Int, val shrinks: Boolean) {
+    val dependsOnContent: Boolean get() = min != max
+}
 
 internal fun MarkdownTableColumnWidth.toSizing(density: Density): ColumnSizing = with(density) {
     fun Dp.toMax() = if (isSpecified) roundToPx().coerceAtMost(MAX_COLUMN_WIDTH_PX) else MAX_COLUMN_WIDTH_PX
@@ -82,11 +82,34 @@ internal fun resolveColumnWidths(columns: List<ColumnSizing>, content: IntArray,
 internal class TableColumns(val specs: List<MarkdownTableColumnWidth>) {
     val content = IntArray(specs.size)
 
-    /** Snapshot state, so rows measure again if the widths change while the width of the table does not. */
-    var widths: List<Int> by mutableStateOf(List(specs.size) { 0 })
+    /** The [specs] in pixels, set by the table before it asks its rows for the width of their cells. */
+    var sizings = emptyList<ColumnSizing>()
+
+    /** Not snapshot state: rows read it right after it is written, which would measure every row a second time. */
+    var widths = IntArray(specs.size)
+        private set
+
+    private var tableWidth = -1
+    private var changes = 0
+    private val remeasureRows = mutableIntStateOf(0)
 
     fun report(column: Int, width: Int) {
         content[column] = maxOf(content[column], width.coerceAtMost(MAX_COLUMN_WIDTH_PX))
+    }
+
+    /**
+     * Takes over the widths of the next layout. A row is measured again anyway if the width of the table changes. If only
+     * the widths of the columns do, the rows have to be told.
+     */
+    fun update(newWidths: IntArray, newTableWidth: Int) {
+        if (tableWidth == newTableWidth && !widths.contentEquals(newWidths)) remeasureRows.intValue = ++changes
+        widths = newWidths
+        tableWidth = newTableWidth
+    }
+
+    /** Has a row which reads this during its measurement measured again when [update] requires it. */
+    fun observeChanges() {
+        remeasureRows.intValue
     }
 }
 
@@ -96,13 +119,16 @@ internal class TableMeasurePolicy(
     private val available: Int,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val sizings = columns.specs.map { it.toSizing(this) }
+        columns.sizings = sizings
         columns.content.fill(0)
-        measurables.forEach { it.maxIntrinsicWidth(Constraints.Infinity) }
+        // Measuring text is not free, so only do it if a column is sized by it.
+        if (sizings.any { it.dependsOnContent }) measurables.forEach { it.maxIntrinsicWidth(Constraints.Infinity) }
 
-        val widths = resolveColumnWidths(columns.specs.map { it.toSizing(this) }, columns.content, available)
-        columns.widths = widths.asList()
-
+        val widths = resolveColumnWidths(sizings, columns.content, available)
         val width = maxOf(widths.sum(), if (available == Constraints.Infinity) 0 else available)
+        columns.update(widths, width)
+
         val rowConstraints = Constraints.fitPrioritizingWidth(width, width, 0, Constraints.Infinity)
         val placeables = measurables.map { it.measure(rowConstraints) }
         return layout(width, placeables.sumOf { it.height }) {
@@ -121,6 +147,7 @@ internal class TableRowMeasurePolicy(
     private val verticalAlignment: Alignment.Vertical,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        columns.observeChanges()
         val widths = columns.widths
         val placeables = measurables.take(widths.size).mapIndexed { column, cell ->
             cell.measure(Constraints.fitPrioritizingWidth(widths[column], widths[column], 0, Constraints.Infinity))
@@ -139,7 +166,8 @@ internal class TableRowMeasurePolicy(
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int {
         var total = 0
         measurables.take(columns.specs.size).forEachIndexed { column, cell ->
-            val width = cell.maxIntrinsicWidth(Constraints.Infinity)
+            val sizing = columns.sizings.getOrNull(column)
+            val width = if (sizing?.dependsOnContent == false) sizing.min else cell.maxIntrinsicWidth(Constraints.Infinity)
             columns.report(column, width)
             total += width
         }
