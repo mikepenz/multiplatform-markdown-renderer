@@ -532,6 +532,48 @@ val markdown = """
 Markdown(markdown)
 ```
 
+#### Column widths
+
+All columns are equally wide by default: they share the available width, and each is at least
+`tableCellWidth` wide, with the table scrolling horizontally if needed. To size each column on its own,
+pass `columnWidth` to `MarkdownTable`:
+
+| Width | Column is | Table is wider than the screen |
+| --- | --- | --- |
+| `Fixed(width)` | always `width` | it scrolls |
+| `Content(min, max)` | as wide as its widest cell | it scrolls |
+| `Fit(min, max)` | as wide as its widest cell, shrinking to fit | the widest `Fit` columns are cut first, down to `min` |
+
+All widths include the cell padding.
+
+```kotlin
+Markdown(
+    content,
+    components = markdownComponents(
+        table = {
+            MarkdownTable(
+                content = it.content,
+                node = it.node,
+                style = it.typography.table,
+                columnWidth = { column -> if (column == 1) Fit() else Content() },
+            )
+        },
+    ),
+)
+```
+
+Cells which do not fit are ellipsized. To wrap them instead, also pass `headerBlock` and `rowBlock` with a higher
+`maxLines`:
+
+```kotlin
+headerBlock = { content, header, tableWidth, style ->
+    MarkdownTableHeader(content, header, tableWidth, style, maxLines = Int.MAX_VALUE)
+},
+rowBlock = { content, row, tableWidth, style ->
+    MarkdownTableRow(content, row, tableWidth, style, maxLines = Int.MAX_VALUE)
+},
+```
+
 ### Alert Support
 
 The library renders [GitHub alerts](https://github.com/orgs/community/discussions/16925) — `NOTE`,
