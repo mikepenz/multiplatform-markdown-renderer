@@ -159,7 +159,7 @@ private class PreviewHtmlReportWriter : SnapshotHandler {
 
 object PaparazziPreviewRule {
     const val UNDEFINED_API_LEVEL = -1
-    const val MAX_API_LEVEL = 36
+    const val MAX_API_LEVEL = 37
 
     fun createFor(preview: ComposablePreview<AndroidPreviewInfo>): Paparazzi {
         val previewInfo = preview.previewInfo
