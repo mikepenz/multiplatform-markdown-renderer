@@ -5,6 +5,8 @@
 - **New Feature**: `LazyMarkdownSuccess` (parsed and streaming) accepts a `lazyListState` to set the
   initial scroll position or scroll programmatically. Item indices count every top-level Markdown
   node, including line breaks.
+- **New Feature**: `MarkdownTable` accepts a `columnWidth` to size each column on its own
+  (`MarkdownTableColumnWidth.Fixed`, `Content` or `Fit`). Without it tables look as before.
 
 #### Version 0.47.0
 

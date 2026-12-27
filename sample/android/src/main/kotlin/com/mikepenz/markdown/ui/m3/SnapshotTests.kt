@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.mikepenz.markdown.ui.m3.util.TestMarkdown
 import com.mikepenz.markdown.ui.m3.util.TestMarkdownCodeBlock
+import com.mikepenz.markdown.ui.m3.util.TestMarkdownTableColumnWidths
 import com.mikepenz.markdown.ui.m3.util.TestMarkdownTableInline
 
 @Preview(showBackground = true, backgroundColor = Color.WHITE.toLong(), heightDp = 1750)
@@ -47,6 +48,11 @@ fun TableInlineContentTest() = TestMarkdown(MARKDOWN_TABLE_INLINE)
 @Preview(showBackground = true, backgroundColor = Color.BLACK.toLong(), heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun TableInlinePlaceholderTest() = TestMarkdownTableInline(MARKDOWN_TABLE_PLACEHOLDER)
+
+@Preview(showBackground = true, backgroundColor = Color.WHITE.toLong(), heightDp = 2500)
+@Preview(showBackground = true, backgroundColor = Color.BLACK.toLong(), heightDp = 2500, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun TableColumnWidthTest() = TestMarkdownTableColumnWidths(MARKDOWN_TABLE_COLUMN_WIDTHS)
 
 @Preview(showBackground = true, backgroundColor = Color.WHITE.toLong(), heightDp = 1500)
 @Preview(showBackground = true, backgroundColor = Color.BLACK.toLong(), heightDp = 1500, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -210,6 +216,15 @@ private val MARKDOWN_TABLE = """
 | Lorem   | CD 45   |
 | Ipsum dd   | EF 67   |
 
+""".trimIndent()
+
+private val MARKDOWN_TABLE_COLUMN_WIDTHS = """
+| Card | Points | When drawn |
+|------|--------|------------|
+| Joker | — | 0 |
+| 7–8 | Check your state | Face value |
+| Jack / Queen | Swap one card unseen | 10 |
+| Black King | Look at 1 of yours + 1 of theirs, then swap 1 card | 10 |
 """.trimIndent()
 
 private val MARKDOWN_TABLE_INLINE = """

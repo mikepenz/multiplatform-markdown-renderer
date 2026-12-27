@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -42,6 +43,7 @@ import com.mikepenz.markdown.compose.LocalMarkdownColors
 import com.mikepenz.markdown.compose.LocalMarkdownDimens
 import com.mikepenz.markdown.compose.LocalMarkdownInlineContent
 import com.mikepenz.markdown.compose.elements.material.MarkdownBasicText
+import com.mikepenz.markdown.model.MarkdownTableColumnWidth
 import kotlinx.collections.immutable.toPersistentMap
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
@@ -64,8 +66,11 @@ val LocalTableRowIndex = compositionLocalOf { 1 }
 /** The width in pixels the rows of the surrounding [MarkdownTable] are laid out with, or 0 if it is not known. */
 private val LocalTableRowWidth = compositionLocalOf { 0 }
 
+/** The columns of the surrounding [MarkdownTable], or null if they all share its width equally. */
+private val LocalTableColumns = compositionLocalOf<TableColumns?> { null }
+
 /**
- * The width [cell] gets in a [MarkdownTableRow], whose cells share the row by weight. Unspecified outside of a table.
+ * The width [cell] is expected to get in a [MarkdownTableRow]. Unspecified outside of a table.
  * The images of the cell can then be sized before it is measured.
  */
 @Composable
@@ -73,22 +78,72 @@ private fun expectedCellContainer(cell: ASTNode): Size {
     val rowWidth = LocalTableRowWidth.current
     val cells = cell.parent?.children?.filter { it.type == CELL } ?: return Size.Unspecified
     val index = cells.indexOf(cell)
-    if (rowWidth <= 0 || index < 0) return Size.Unspecified
+    if (index < 0) return Size.Unspecified
 
-    val padding = with(LocalDensity.current) { LocalMarkdownDimens.current.tableCellPadding.roundToPx() }
-    // As `Row` does it: pixels lost or gained by rounding the shares are handed out to the first children.
-    val share = (rowWidth / cells.size.toFloat()).roundToInt()
-    val remainder = rowWidth - share * cells.size
-    val width = share + (if (index < abs(remainder)) remainder.sign else 0) - 2 * padding
+    val columns = LocalTableColumns.current
+    val density = LocalDensity.current
+    val padding = with(density) { LocalMarkdownDimens.current.tableCellPadding.roundToPx() }
+    val width = if (columns != null) {
+        // The width depends on the content, so start with the widest the column may get.
+        val sizing = columns.specs.getOrNull(index)?.toSizing(density) ?: return Size.Unspecified
+        val limit = if (sizing.min == sizing.max || rowWidth <= 0) sizing.max else minOf(sizing.max, rowWidth)
+        limit - 2 * padding
+    } else {
+        if (rowWidth <= 0) return Size.Unspecified
+        // As `Row` does it: pixels lost or gained by rounding the shares are handed out to the first children.
+        val share = (rowWidth / cells.size.toFloat()).roundToInt()
+        val remainder = rowWidth - share * cells.size
+        share + (if (index < abs(remainder)) remainder.sign else 0) - 2 * padding
+    }
     return if (width > 0) Size(width.toFloat(), UNLIMITED_IMAGE_CONTAINER_HEIGHT_PX) else Size.Unspecified
 }
 
+@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
 @Composable
 fun MarkdownTable(
     content: String,
     node: ASTNode,
     style: TextStyle,
     annotatorSettings: AnnotatorSettings = annotatorSettings(),
+    headerBlock: @Composable (String, ASTNode, Dp, TextStyle) -> Unit = { content, header, tableWidth, style ->
+        MarkdownTableHeader(
+            content = content, header = header, tableWidth = tableWidth, style = style, annotatorSettings = annotatorSettings,
+        )
+    },
+    rowBlock: @Composable (String, ASTNode, Dp, TextStyle) -> Unit = { content, header, tableWidth, style ->
+        MarkdownTableRow(
+            content = content, header = header, tableWidth = tableWidth, style = style, annotatorSettings = annotatorSettings,
+        )
+    },
+) {
+    MarkdownTable(
+        content = content,
+        node = node,
+        style = style,
+        annotatorSettings = annotatorSettings,
+        columnWidth = null,
+        headerBlock = headerBlock,
+        rowBlock = rowBlock,
+    )
+}
+
+/**
+ * Renders a GFM table.
+ *
+ * By default all columns are equally wide: they share the available width, and each is at least
+ * [com.mikepenz.markdown.model.MarkdownDimens.tableCellWidth] wide, with the table scrolling horizontally if needed.
+ *
+ * @param columnWidth sizes each column on its own, given its index. If set, [headerBlock] and [rowBlock] have to support
+ *   intrinsic measurements (no `BoxWithConstraints` or lazy layouts), and only rows built with [MarkdownTableHeader]
+ *   and [MarkdownTableRow] follow these widths. The `tableWidth` passed to the blocks does not reflect them.
+ */
+@Composable
+fun MarkdownTable(
+    content: String,
+    node: ASTNode,
+    style: TextStyle,
+    annotatorSettings: AnnotatorSettings = annotatorSettings(),
+    columnWidth: ((column: Int) -> MarkdownTableColumnWidth)? = null,
     headerBlock: @Composable (String, ASTNode, Dp, TextStyle) -> Unit = { content, header, tableWidth, style ->
         MarkdownTableHeader(
             content = content, header = header, tableWidth = tableWidth, style = style, annotatorSettings = annotatorSettings,
@@ -117,18 +172,17 @@ fun MarkdownTable(
                 collectionInfo = CollectionInfo(rowCount = rowsCount, columnCount = columnsCount)
             }
     ) {
-        val scrollable = maxWidth <= tableWidth
+        val specs = columnWidth?.let { List(columnsCount, it) }
+        val columns = remember(specs) { specs?.let(::TableColumns) }
+        val scrollable = columns == null && maxWidth <= tableWidth
         val rowWidth = when {
             scrollable -> with(LocalDensity.current) { tableWidth.roundToPx() }
             constraints.hasBoundedWidth -> constraints.maxWidth
             else -> 0
         }
-        Column(
-            modifier = if (scrollable) {
-                Modifier.horizontalScroll(rememberScrollState()).requiredWidth(tableWidth)
-            } else Modifier.fillMaxWidth()
-        ) {
-            CompositionLocalProvider(LocalTableRowWidth provides rowWidth) {
+
+        val rows: @Composable () -> Unit = {
+            CompositionLocalProvider(LocalTableRowWidth provides rowWidth, LocalTableColumns provides columns) {
                 // Body rows start at semantic index 1 because the header occupies row 0.
                 var rowIndex = 1
                 node.children.forEach {
@@ -145,6 +199,45 @@ fun MarkdownTable(
                 }
             }
         }
+
+        if (columns != null) {
+            val available = constraints.maxWidth
+            Layout(
+                content = rows,
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                measurePolicy = remember(columns, available) { TableMeasurePolicy(columns, available) },
+            )
+        } else {
+            Column(
+                modifier = if (scrollable) {
+                    Modifier.horizontalScroll(rememberScrollState()).requiredWidth(tableWidth)
+                } else Modifier.fillMaxWidth()
+            ) {
+                rows()
+            }
+        }
+    }
+}
+
+/** A row of cells, which either follow the columns of the table or share the row equally. */
+@Composable
+private fun TableCells(
+    tableWidth: Dp,
+    verticalAlignment: Alignment.Vertical,
+    modifier: Modifier = Modifier,
+    cells: @Composable (cellModifier: Modifier) -> Unit,
+) {
+    val tableCellPadding = LocalMarkdownDimens.current.tableCellPadding
+    val columns = LocalTableColumns.current
+    if (columns != null) {
+        Layout(
+            content = { cells(Modifier.padding(tableCellPadding)) },
+            measurePolicy = remember(columns, verticalAlignment) { TableRowMeasurePolicy(columns, verticalAlignment) },
+        )
+    } else {
+        Row(verticalAlignment = verticalAlignment, modifier = Modifier.widthIn(tableWidth).then(modifier)) {
+            cells(Modifier.padding(tableCellPadding).weight(1f))
+        }
     }
 }
 
@@ -159,15 +252,10 @@ fun MarkdownTableHeader(
     overflow: TextOverflow = TextOverflow.Ellipsis,
     annotatorSettings: AnnotatorSettings = annotatorSettings(),
 ) {
-    val tableCellPadding = LocalMarkdownDimens.current.tableCellPadding
-    Row(
-        verticalAlignment = verticalAlignment, modifier = Modifier.widthIn(tableWidth).height(IntrinsicSize.Max)
-    ) {
+    TableCells(tableWidth, verticalAlignment, Modifier.height(IntrinsicSize.Max)) { cellModifier ->
         header.children.filter { it.type == CELL }.forEachIndexed { colIndex, cell ->
             Column(
-                modifier = Modifier
-                    .padding(tableCellPadding)
-                    .weight(1f)
+                modifier = cellModifier
                     .semantics {
                         heading()
                         collectionItemInfo = CollectionItemInfo(
@@ -201,15 +289,10 @@ fun MarkdownTableRow(
     overflow: TextOverflow = TextOverflow.Ellipsis,
     annotatorSettings: AnnotatorSettings = annotatorSettings(),
 ) {
-    val tableCellPadding = LocalMarkdownDimens.current.tableCellPadding
-    Row(
-        verticalAlignment = verticalAlignment, modifier = Modifier.widthIn(tableWidth)
-    ) {
+    TableCells(tableWidth, verticalAlignment) { cellModifier ->
         header.children.filter { it.type == CELL }.forEachIndexed { colIndex, cell ->
             Column(
-                modifier = Modifier
-                    .padding(tableCellPadding)
-                    .weight(1f)
+                modifier = cellModifier
                     .semantics {
                         collectionItemInfo = CollectionItemInfo(
                             rowIndex = rowIndex, rowSpan = 1,

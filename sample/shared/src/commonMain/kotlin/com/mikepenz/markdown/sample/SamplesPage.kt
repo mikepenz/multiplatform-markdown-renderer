@@ -23,6 +23,7 @@ private val SAMPLES = listOf(
     MarkdownSample("Playground") { MarkDownPage(modifier = it, file = "files/sample.md") },
     MarkdownSample("Streaming") { StreamingMarkDownPage(modifier = it, file = "files/sample.md") },
     MarkdownSample("Tables") { MarkDownPage(modifier = it, file = "files/sample-tables.md") },
+    MarkdownSample("Column widths") { TableWidthsPage(modifier = it) },
     MarkdownSample("Images") { MarkDownPage(modifier = it, file = "files/sample-images.md") },
     MarkdownSample("Flow") { FlowMarkdownPage(modifier = it) },
     MarkdownSample("Recompositions") { RecompositionPage(modifier = it) },
