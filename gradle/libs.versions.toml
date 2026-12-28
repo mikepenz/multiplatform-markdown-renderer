@@ -9,7 +9,7 @@ androidx-profileinstaller = "1.4.1"
 coil = "3.7.0"
 coil2 = "2.7.0"
 markdown = "0.7.18"
-ktor = "3.6.2"
+ktor = "3.6.3"
 highlights = "1.2.0"
 
 [libraries]
